@@ -4,18 +4,22 @@
 
 GNOME's underlying GSettings schemas for window management, Mutter, GNOME Shell, and media keys already store keybindings as string arrays (`as`), allowing multiple shortcuts per action. However, GNOME Settings typically exposes a single shortcut slot per action. MultiBind provides a dedicated, HIG-aligned interface on top of GSettings—without patching GNOME Shell, Mutter, or GNOME Control Center.
 
-## Current Status (Phase 1 — Extension Foundation & Read-Only PoC)
+## Current Status (Phase 2 — Safe Multi-Binding Editing)
 
-The repository provides the GNOME Shell extension foundation and a **read-only proof of concept**:
+The repository provides the GNOME Shell extension foundation, read-only discovery, and **safe editing for multi-binding (`as`) GNOME keybindings**:
 
 - Inspects installed GNOME 51 GSettings schemas safely via `Gio.SettingsSchemaSource`.
 - Classifies each action by capability:
   - **Multi-binding (`as`):** Window Manager (`org.gnome.desktop.wm.keybindings`), Mutter (`org.gnome.mutter.keybindings`, `org.gnome.mutter.wayland.keybindings`), GNOME Shell (`org.gnome.shell.keybindings`), and editable Media Keys (`org.gnome.settings-daemon.plugins.media-keys`).
-  - **Static hardware bindings (`static-readonly`):** `*-static` keys in `media-keys` (shown for transparency and conflict detection).
+  - **Static hardware bindings (`static-readonly`):** `*-static` keys in `media-keys` (shown for transparency and conflict detection; never modified).
   - **Single-binding only (`s`):** Custom shortcuts (`org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`) and single-string Mutter keys (`overlay-key`, `locate-pointer-key`).
 - Detects cross-schema accelerator conflicts.
-- Provides a lightweight top-bar indicator (`src/extension.ts`) and a libadwaita Preferences UI (`src/prefs.ts`) using `Adw.PreferencesPage`, `Adw.ActionRow`, and `Adw.ShortcutLabel`.
-- **Does not modify any user keybindings** in Phase 1.
+- Lets you expand any `multi` action in the libadwaita Preferences UI (`src/prefs.ts`) to:
+  - Capture and add alternative shortcuts via an interactive `Adw.Dialog` with Wayland shortcut inhibition (`Gdk.Toplevel.inhibit_system_shortcuts()`).
+  - Remove individual shortcuts from an action without affecting its other bindings.
+  - Reset an action back to its GSettings schema default (`Gio.Settings.reset()`).
+- Watches GSettings `changed` signals so external shortcut edits refresh the preferences UI live.
+- Provides a lightweight top-bar indicator (`src/extension.ts`) and a libadwaita Preferences UI (`src/prefs.ts`) using `Adw.PreferencesPage`, `Adw.ExpanderRow`, `Adw.ActionRow`, and `Adw.ShortcutLabel`.
 
 ## Quick Start
 

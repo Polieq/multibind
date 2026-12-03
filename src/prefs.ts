@@ -1,5 +1,6 @@
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio?version=2.0';
+import GLib from 'gi://GLib?version=2.0';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {
@@ -8,12 +9,27 @@ import {
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {GSettingsBackend} from './core/gsettingsBackend.js';
-import {KeybindingService, type KeybindingSnapshot} from './core/keybindingService.js';
-import {createActionRow} from './ui/actionRow.js';
+import type {ActionRecord} from './core/keybindingModel.js';
+import {
+    KeybindingService,
+    type KeybindingSnapshot,
+    type MutationResult,
+} from './core/keybindingService.js';
+import {createActionRow, type ActionRowCallbacks} from './ui/actionRow.js';
+import {openShortcutCaptureDialog} from './ui/shortcutCaptureDialog.js';
 
 interface CategoryOption {
     id: string;
     title: string;
+}
+
+interface OverviewStatLabels {
+    totalActions: any;
+    multiCapable: any;
+    staticReadonly: any;
+    singleOnly: any;
+    assignedMultiple: any;
+    conflictingAccelerators: any;
 }
 
 export default class MultiBindPreferences extends ExtensionPreferences {
@@ -23,31 +39,62 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
         const settings = this.getSettings();
         const service = new KeybindingService(new GSettingsBackend());
-        const snapshot = service.loadAll();
+        let currentSnapshot = service.loadAll();
 
-        this._buildShortcutsPage(window, settings, service, snapshot);
-        this._buildOverviewPage(window, settings, snapshot);
+        const shortcutsController = this._buildShortcutsPage(
+            window,
+            settings,
+            service,
+            currentSnapshot
+        );
+        const overviewStatLabels = this._buildOverviewPage(
+            window,
+            settings,
+            currentSnapshot
+        );
+
+        const applySnapshot = (snapshot: KeybindingSnapshot): void => {
+            currentSnapshot = snapshot;
+            shortcutsController.refresh(snapshot);
+            this._updateOverviewStats(overviewStatLabels, snapshot);
+        };
+
+        let refreshTimerId: number | null = null;
+        const scheduleRefresh = (): void => {
+            if (refreshTimerId !== null)
+                GLib.Source.remove(refreshTimerId);
+
+            refreshTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+                refreshTimerId = null;
+                applySnapshot(service.loadAll());
+                return GLib.SOURCE_REMOVE;
+            });
+        };
+
+        const disposeWatch = service.watch(() => {
+            scheduleRefresh();
+        });
+
+        const staticSignalId: number = settings.connect(
+            'changed::show-static-bindings',
+            () => {
+                shortcutsController.renderList();
+            }
+        );
+
+        window.connect('close-request', () => {
+            settings.disconnect(staticSignalId);
+            disposeWatch();
+            if (refreshTimerId !== null) {
+                GLib.Source.remove(refreshTimerId);
+                refreshTimerId = null;
+            }
+            return false;
+        });
     }
 
-    private _buildShortcutsPage(
-        window: any,
-        settings: any,
-        service: KeybindingService,
-        snapshot: KeybindingSnapshot
-    ): void {
-        const page = new Adw.PreferencesPage({
-            title: _('Shortcuts'),
-            icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
-        });
-
-        const filterGroup = new Adw.PreferencesGroup({
-            title: _('GNOME Keybindings (Read-Only Preview)'),
-            description: _(
-                'Inspects installed GNOME GSettings schemas without modifying any user shortcuts.'
-            ),
-        });
-
-        const categories: CategoryOption[] = [
+    private _buildCategories(snapshot: KeybindingSnapshot): CategoryOption[] {
+        return [
             {id: 'all', title: `${_('All Shortcuts')} (${snapshot.stats.totalActions})`},
             {
                 id: 'multi-assigned',
@@ -59,11 +106,39 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                 title: `${g.title} (${g.count})`,
             })),
         ];
+    }
 
-        const categoryModel = Gtk.StringList.new(categories.map(c => c.title));
+    private _showToast(window: any, title: string): void {
+        if (typeof window.add_toast === 'function')
+            window.add_toast(new Adw.Toast({title, timeout: 3}));
+    }
+
+    private _buildShortcutsPage(
+        window: any,
+        settings: any,
+        service: KeybindingService,
+        initialSnapshot: KeybindingSnapshot
+    ): {refresh: (snapshot: KeybindingSnapshot) => void; renderList: () => void} {
+        const page = new Adw.PreferencesPage({
+            title: _('Shortcuts'),
+            icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
+        });
+
+        const filterGroup = new Adw.PreferencesGroup({
+            title: _('GNOME Keybindings'),
+            description: _(
+                'Inspect and edit multi-binding GNOME shortcuts. Expand any editable action to add, remove, or reset shortcuts.'
+            ),
+        });
+
+        let categories = this._buildCategories(initialSnapshot);
+        let selectedCategoryId = categories[0].id;
+        let isUpdatingCategories = false;
+        const expandedActionIds = new Set<string>();
+
         const categoryRow = new Adw.ComboRow({
             title: _('Category'),
-            model: categoryModel,
+            model: Gtk.StringList.new(categories.map(c => c.title)),
         });
         filterGroup.add(categoryRow);
 
@@ -75,6 +150,52 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
         let listGroup: any = null;
 
+        const handleMutationResult = (
+            result: MutationResult,
+            successMessage?: string
+        ): void => {
+            if (!result.ok) {
+                this._showToast(window, result.error ?? _('Failed to update shortcut.'));
+                return;
+            }
+            if (successMessage)
+                this._showToast(window, successMessage);
+            refresh(result.snapshot);
+        };
+
+        const rowCallbacks: ActionRowCallbacks = {
+            onAdd: (action: ActionRecord) => {
+                openShortcutCaptureDialog({
+                    window,
+                    action,
+                    onCapture: (accel: string) => {
+                        const result = service.addBinding(action.id, accel);
+                        handleMutationResult(
+                            result,
+                            `Added shortcut to "${action.title}"`
+                        );
+                    },
+                });
+            },
+            onRemove: (action: ActionRecord, accel: string) => {
+                const result = service.removeBinding(action.id, accel);
+                handleMutationResult(result);
+            },
+            onReset: (action: ActionRecord) => {
+                const result = service.resetAction(action.id);
+                handleMutationResult(
+                    result,
+                    `Reset "${action.title}" to default`
+                );
+            },
+            onExpandedChange: (actionId: string, expanded: boolean) => {
+                if (expanded)
+                    expandedActionIds.add(actionId);
+                else
+                    expandedActionIds.delete(actionId);
+            },
+        };
+
         const renderList = (): void => {
             if (listGroup) {
                 page.remove(listGroup);
@@ -83,6 +204,8 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
             const selectedIndex: number = categoryRow.get_selected();
             const selected = categories[selectedIndex] ?? categories[0];
+            selectedCategoryId = selected.id;
+
             const includeStatic: boolean = settings.get_boolean('show-static-bindings');
             const actions = service.filterActions({
                 groupId: selected.id,
@@ -100,32 +223,62 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
             for (const action of actions) {
                 const conflicts = service.getConflictsForAction(action.id);
-                listGroup.add(createActionRow(action, conflicts));
+                listGroup.add(
+                    createActionRow(action, conflicts, {
+                        expanded: expandedActionIds.has(action.id),
+                        callbacks: rowCallbacks,
+                    })
+                );
             }
 
             page.add(listGroup);
         };
 
-        categoryRow.connect('notify::selected', renderList);
-        searchRow.connect('changed', renderList);
-        const staticSignalId: number = settings.connect(
-            'changed::show-static-bindings',
-            renderList
-        );
-        window.connect('close-request', () => {
-            settings.disconnect(staticSignalId);
-            return false;
+        const refresh = (snapshot: KeybindingSnapshot): void => {
+            isUpdatingCategories = true;
+            categories = this._buildCategories(snapshot);
+            const nextIndex = Math.max(
+                0,
+                categories.findIndex(c => c.id === selectedCategoryId)
+            );
+            categoryRow.set_model(Gtk.StringList.new(categories.map(c => c.title)));
+            categoryRow.set_selected(nextIndex);
+            isUpdatingCategories = false;
+            renderList();
+        };
+
+        categoryRow.connect('notify::selected', () => {
+            if (isUpdatingCategories)
+                return;
+            renderList();
         });
+        searchRow.connect('changed', renderList);
 
         renderList();
         window.add(page);
+
+        return {refresh, renderList};
+    }
+
+    private _updateOverviewStats(
+        labels: OverviewStatLabels,
+        snapshot: KeybindingSnapshot
+    ): void {
+        labels.totalActions.set_label(String(snapshot.stats.totalActions));
+        labels.multiCapable.set_label(String(snapshot.stats.multiCapable));
+        labels.staticReadonly.set_label(String(snapshot.stats.staticReadonly));
+        labels.singleOnly.set_label(String(snapshot.stats.singleOnly));
+        labels.assignedMultiple.set_label(String(snapshot.stats.assignedMultiple));
+        labels.conflictingAccelerators.set_label(
+            String(snapshot.stats.conflictingAccelerators)
+        );
     }
 
     private _buildOverviewPage(
         window: any,
         settings: any,
         snapshot: KeybindingSnapshot
-    ): void {
+    ): OverviewStatLabels {
         const page = new Adw.PreferencesPage({
             title: _('Overview'),
             icon_name: 'preferences-system-symbolic',
@@ -162,19 +315,10 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
         const statsGroup = new Adw.PreferencesGroup({
             title: _('Discovery Summary'),
-            description: _('Live read-only snapshot from installed GNOME GSettings schemas'),
+            description: _('Live snapshot from installed GNOME GSettings schemas'),
         });
 
-        const statsRows: Array<[string, string]> = [
-            [_('Total discovered actions'), String(snapshot.stats.totalActions)],
-            [_('Multi-binding capable (as)'), String(snapshot.stats.multiCapable)],
-            [_('Static hardware bindings'), String(snapshot.stats.staticReadonly)],
-            [_('Single-binding only (s)'), String(snapshot.stats.singleOnly)],
-            [_('Actions with 2+ bindings'), String(snapshot.stats.assignedMultiple)],
-            [_('Conflicting accelerators'), String(snapshot.stats.conflictingAccelerators)],
-        ];
-
-        for (const [title, value] of statsRows) {
+        const createStatRow = (title: string, value: string): any => {
             const row = new Adw.ActionRow({title});
             const valueLabel = new Gtk.Label({
                 label: value,
@@ -183,7 +327,35 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             valueLabel.add_css_class('dim-label');
             row.add_suffix(valueLabel);
             statsGroup.add(row);
-        }
+            return valueLabel;
+        };
+
+        const labels: OverviewStatLabels = {
+            totalActions: createStatRow(
+                _('Total discovered actions'),
+                String(snapshot.stats.totalActions)
+            ),
+            multiCapable: createStatRow(
+                _('Multi-binding capable (as)'),
+                String(snapshot.stats.multiCapable)
+            ),
+            staticReadonly: createStatRow(
+                _('Static hardware bindings'),
+                String(snapshot.stats.staticReadonly)
+            ),
+            singleOnly: createStatRow(
+                _('Single-binding only (s)'),
+                String(snapshot.stats.singleOnly)
+            ),
+            assignedMultiple: createStatRow(
+                _('Actions with 2+ bindings'),
+                String(snapshot.stats.assignedMultiple)
+            ),
+            conflictingAccelerators: createStatRow(
+                _('Conflicting accelerators'),
+                String(snapshot.stats.conflictingAccelerators)
+            ),
+        };
         page.add(statsGroup);
 
         const limitsGroup = new Adw.PreferencesGroup({
@@ -209,5 +381,6 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         page.add(limitsGroup);
 
         window.add(page);
+        return labels;
     }
 }
