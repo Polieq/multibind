@@ -11,13 +11,16 @@ export interface CatalogReadResult {
 
 export interface KeybindingBackend {
     readCatalogEntry(entry: SchemaCatalogEntry): CatalogReadResult;
+    writeBindings(action: ActionRecord, bindings: readonly string[]): void;
+    resetKey(action: ActionRecord): void;
+    watchCatalog(catalog: readonly SchemaCatalogEntry[], onChange: () => void): () => void;
 }
 
 /**
- * Read-only GSettings adapter for discovering GNOME keyboard shortcuts safely.
+ * GSettings adapter for discovering, safely editing, and watching GNOME
+ * keyboard shortcuts.
  *
- * Phase 1 constraint: this backend performs strictly read-only operations and
- * never writes to or resets user GSettings.
+ * Writes and resets are strictly restricted to fixed `multi` (`as`) keys.
  */
 export class GSettingsBackend implements KeybindingBackend {
     private readonly _schemaSource: any;
@@ -198,6 +201,82 @@ export class GSettingsBackend implements KeybindingBackend {
             available: true,
             actions,
             error: null,
+        };
+    }
+
+    private _assertWritableMultiAction(action: ActionRecord): any {
+        if (
+            action.capability !== CAPABILITIES.MULTI ||
+            action.valueType !== 'as' ||
+            action.path !== null
+        ) {
+            throw new Error(
+                `Action "${action.id}" is not a writable multi-binding (as) keybinding`
+            );
+        }
+
+        const schema = this._lookupSchema(action.schemaId);
+        if (!schema)
+            throw new Error(`Schema not installed: ${action.schemaId}`);
+
+        if (!schema.has_key(action.key))
+            throw new Error(`Key "${action.key}" not found in schema ${action.schemaId}`);
+
+        return new Gio.Settings({settings_schema: schema});
+    }
+
+    writeBindings(action: ActionRecord, bindings: readonly string[]): void {
+        const settings = this._assertWritableMultiAction(action);
+        const ok = settings.set_strv(action.key, [...bindings]);
+        if (!ok)
+            throw new Error(`Failed to write bindings for ${action.id}`);
+    }
+
+    resetKey(action: ActionRecord): void {
+        const settings = this._assertWritableMultiAction(action);
+        settings.reset(action.key);
+    }
+
+    watchCatalog(catalog: readonly SchemaCatalogEntry[], onChange: () => void): () => void {
+        const schemaIds = new Set<string>();
+        for (const entry of catalog) {
+            if (entry.kind === 'fixed')
+                schemaIds.add(entry.schemaId);
+            else if (entry.parentSchemaId)
+                schemaIds.add(entry.parentSchemaId);
+        }
+
+        const subscriptions: Array<{settings: any; signalId: number}> = [];
+
+        for (const schemaId of schemaIds) {
+            const schema = this._lookupSchema(schemaId);
+            if (!schema)
+                continue;
+
+            try {
+                const settings = new Gio.Settings({settings_schema: schema});
+                const signalId: number = settings.connect('changed', () => {
+                    onChange();
+                });
+                subscriptions.push({settings, signalId});
+            } catch {
+                continue;
+            }
+        }
+
+        let disposed = false;
+        return () => {
+            if (disposed)
+                return;
+            disposed = true;
+            for (const sub of subscriptions) {
+                try {
+                    sub.settings.disconnect(sub.signalId);
+                } catch {
+                    // Ignore disconnect errors during teardown
+                }
+            }
+            subscriptions.length = 0;
         };
     }
 }

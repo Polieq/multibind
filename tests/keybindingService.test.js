@@ -89,5 +89,57 @@ export function buildKeybindingServiceSuite() {
         assertEqual(badKey, undefined, 'custom-keybindings path list must not be treated as a shortcut action');
     });
 
+    suite.test('rejects writeBindings and resetKey on non-multi actions in GSettingsBackend', () => {
+        const backend = new GSettingsBackend();
+
+        const staticAction = createActionRecord({
+            schemaId: 'org.gnome.settings-daemon.plugins.media-keys',
+            groupId: 'media-keys',
+            groupTitle: 'Media & System Keys',
+            key: 'volume-up-static',
+            bindings: ['XF86AudioRaiseVolume'],
+            defaultBindings: ['XF86AudioRaiseVolume'],
+            capability: CAPABILITIES.STATIC_READONLY,
+            valueType: 'as',
+        });
+
+        const singleAction = createActionRecord({
+            schemaId: 'org.gnome.mutter',
+            groupId: 'mutter-single',
+            groupTitle: 'Mutter Single-Key Bindings',
+            key: 'overlay-key',
+            bindings: ['Super_L'],
+            defaultBindings: ['Super_L'],
+            capability: CAPABILITIES.SINGLE,
+            valueType: 's',
+        });
+
+        let staticWriteError = '';
+        try {
+            backend.writeBindings(staticAction, ['<Super>v']);
+        } catch (err) {
+            staticWriteError = err.message;
+        }
+        assert(
+            staticWriteError.includes('not a writable multi-binding'),
+            `expected writeBindings guard error, got: ${staticWriteError}`
+        );
+
+        let singleResetError = '';
+        try {
+            backend.resetKey(singleAction);
+        } catch (err) {
+            singleResetError = err.message;
+        }
+        assert(
+            singleResetError.includes('not a writable multi-binding'),
+            `expected resetKey guard error, got: ${singleResetError}`
+        );
+
+        const dispose = backend.watchCatalog([], () => {});
+        assertEqual(typeof dispose, 'function', 'expected watchCatalog to return a dispose function');
+        dispose();
+    });
+
     return suite;
 }
