@@ -1,0 +1,212 @@
+import Adw from 'gi://Adw?version=1';
+import Gdk from 'gi://Gdk?version=4.0';
+import Gtk from 'gi://Gtk?version=4.0';
+
+import {normalizeAccelerator, type ActionRecord} from '../core/keybindingModel.js';
+
+export interface ShortcutCaptureOptions {
+    window: any;
+    action: ActionRecord;
+    onCapture: (accelerator: string) => void;
+}
+
+function isAllowedUnmodifiedKey(keyval: number, accelName: string): boolean {
+    if (keyval >= Gdk.KEY_F1 && keyval <= Gdk.KEY_F35)
+        return true;
+    if (accelName.startsWith('XF86'))
+        return true;
+    return (
+        keyval === Gdk.KEY_Print ||
+        keyval === Gdk.KEY_Pause ||
+        keyval === Gdk.KEY_Break ||
+        keyval === Gdk.KEY_Scroll_Lock
+    );
+}
+
+/**
+ * Open a modal Adw.Dialog that captures a keyboard shortcut using
+ * Gtk.EventControllerKey and Wayland shortcut inhibition so compositor-grabbed
+ * combinations (such as <Super>...) can be recorded reliably.
+ */
+export function openShortcutCaptureDialog({
+    window,
+    action,
+    onCapture,
+}: ShortcutCaptureOptions): void {
+    const dialog = new Adw.Dialog({
+        title: 'Add Shortcut',
+        content_width: 420,
+        follows_content_size: true,
+        can_close: true,
+    });
+
+    const toolbarView = new Adw.ToolbarView();
+    toolbarView.add_top_bar(new Adw.HeaderBar());
+
+    const contentBox = new Gtk.Box({
+        orientation: Gtk.Orientation.VERTICAL,
+        spacing: 14,
+        margin_top: 24,
+        margin_bottom: 24,
+        margin_start: 24,
+        margin_end: 24,
+        halign: Gtk.Align.FILL,
+        focusable: true,
+    });
+
+    const icon = new Gtk.Image({
+        icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
+        pixel_size: 48,
+        halign: Gtk.Align.CENTER,
+    });
+    icon.add_css_class('dim-label');
+    contentBox.append(icon);
+
+    const actionLabel = new Gtk.Label({
+        label: action.title,
+        wrap: true,
+        justify: Gtk.Justification.CENTER,
+        halign: Gtk.Align.CENTER,
+    });
+    actionLabel.add_css_class('title-3');
+    contentBox.append(actionLabel);
+
+    const promptLabel = new Gtk.Label({
+        label: 'Press a key combination to add as an alternative shortcut, or press Esc to cancel.',
+        wrap: true,
+        justify: Gtk.Justification.CENTER,
+        halign: Gtk.Align.CENTER,
+    });
+    promptLabel.add_css_class('dim-label');
+    contentBox.append(promptLabel);
+
+    const statusLabel = new Gtk.Label({
+        label: '',
+        wrap: true,
+        justify: Gtk.Justification.CENTER,
+        halign: Gtk.Align.CENTER,
+        visible: false,
+    });
+    statusLabel.add_css_class('error');
+    contentBox.append(statusLabel);
+
+    const cancelButton = new Gtk.Button({
+        label: 'Cancel',
+        halign: Gtk.Align.CENTER,
+        margin_top: 6,
+    });
+    cancelButton.connect('clicked', () => {
+        dialog.close();
+    });
+    contentBox.append(cancelButton);
+
+    toolbarView.set_content(contentBox);
+    dialog.set_child(toolbarView);
+
+    let inhibited = false;
+    const getToplevelSurface = (): any => {
+        if (!window || typeof window.get_surface !== 'function')
+            return null;
+        return window.get_surface();
+    };
+
+    const inhibitShortcuts = (): void => {
+        if (inhibited)
+            return;
+        const surface = getToplevelSurface();
+        if (surface && typeof surface.inhibit_system_shortcuts === 'function') {
+            try {
+                surface.inhibit_system_shortcuts(null);
+                inhibited = true;
+            } catch {
+                inhibited = false;
+            }
+        }
+    };
+
+    const restoreShortcuts = (): void => {
+        if (!inhibited)
+            return;
+        inhibited = false;
+        const surface = getToplevelSurface();
+        if (surface && typeof surface.restore_system_shortcuts === 'function') {
+            try {
+                surface.restore_system_shortcuts();
+            } catch {
+                // Ignore teardown errors when surface is already gone
+            }
+        }
+    };
+
+    const showStatus = (message: string): void => {
+        statusLabel.set_label(message);
+        statusLabel.set_visible(true);
+    };
+
+    const existingNormalized = new Set(
+        action.bindings.map(b => normalizeAccelerator(b)).filter(Boolean)
+    );
+
+    const keyController = new Gtk.EventControllerKey({
+        propagation_phase: Gtk.PropagationPhase.CAPTURE,
+    });
+
+    keyController.connect(
+        'key-pressed',
+        (_controller: any, keyval: number, _keycode: number, state: number): boolean => {
+            const event = keyController.get_current_event();
+            if (event && typeof event.is_modifier === 'function' && event.is_modifier())
+                return false;
+
+            const mask = state & Gtk.accelerator_get_default_mod_mask();
+
+            if (keyval === Gdk.KEY_Escape && mask === 0) {
+                dialog.close();
+                return true;
+            }
+
+            if (!Gtk.accelerator_valid(keyval, mask)) {
+                showStatus('That key combination cannot be used as a GNOME shortcut.');
+                return true;
+            }
+
+            const accel: string = Gtk.accelerator_name(keyval, mask);
+            if (!accel) {
+                showStatus('Unable to recognize that key combination.');
+                return true;
+            }
+
+            if (mask === 0 && !isAllowedUnmodifiedKey(keyval, accel)) {
+                showStatus('Include a modifier key (Ctrl, Alt, Super, or Shift).');
+                return true;
+            }
+
+            const normalized = normalizeAccelerator(accel);
+            if (!normalized) {
+                showStatus('That key combination cannot be used as a GNOME shortcut.');
+                return true;
+            }
+
+            if (existingNormalized.has(normalized)) {
+                showStatus('This shortcut is already assigned to this action.');
+                return true;
+            }
+
+            restoreShortcuts();
+            dialog.close();
+            onCapture(accel);
+            return true;
+        }
+    );
+
+    dialog.add_controller(keyController);
+    dialog.connect('map', () => {
+        inhibitShortcuts();
+        contentBox.grab_focus();
+    });
+    dialog.connect('closed', () => {
+        restoreShortcuts();
+    });
+
+    dialog.present(window);
+}
