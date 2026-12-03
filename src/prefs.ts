@@ -8,14 +8,20 @@ import {
     gettext as _,
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {parseBackup, serializeBackup} from './core/backupCodec.js';
 import {GSettingsBackend} from './core/gsettingsBackend.js';
-import type {ActionRecord} from './core/keybindingModel.js';
+import {CAPABILITIES, type ActionRecord} from './core/keybindingModel.js';
 import {
     KeybindingService,
     type KeybindingSnapshot,
     type MutationResult,
 } from './core/keybindingService.js';
 import {createActionRow, type ActionRowCallbacks} from './ui/actionRow.js';
+import {openConflictWarningDialog} from './ui/conflictDialog.js';
+import {
+    createConflictsPage,
+    type ConflictsPageController,
+} from './ui/conflictsPage.js';
 import {openShortcutCaptureDialog} from './ui/shortcutCaptureDialog.js';
 
 interface CategoryOption {
@@ -32,6 +38,41 @@ interface OverviewStatLabels {
     conflictingAccelerators: any;
 }
 
+interface ShortcutsPageController {
+    readonly page: any;
+    refresh(snapshot: KeybindingSnapshot): void;
+    renderList(): void;
+    focusAction(action: ActionRecord): void;
+}
+
+function isDialogDismissed(err: any): boolean {
+    return Boolean(
+        err &&
+            typeof err.matches === 'function' &&
+            err.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED)
+    );
+}
+
+function createJsonFileFilters(): {filters: any; defaultFilter: any} {
+    const jsonFilter = new Gtk.FileFilter();
+    jsonFilter.set_name('JSON Backups (*.json)');
+    jsonFilter.add_suffix('json');
+    jsonFilter.add_mime_type('application/json');
+
+    const filters = new Gio.ListStore({item_type: Gtk.FileFilter.$gtype});
+    filters.append(jsonFilter);
+
+    return {filters, defaultFilter: jsonFilter};
+}
+
+function formatBackupFilename(): string {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return `multibind-backup-${yyyy}-${mm}-${dd}.json`;
+}
+
 export default class MultiBindPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window: any): void {
         window.set_default_size(900, 680);
@@ -41,16 +82,33 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         const service = new KeybindingService(new GSettingsBackend());
         const initialSnapshot = service.loadAll();
 
+        let windowClosed = false;
         let overviewStatLabels: OverviewStatLabels | null = null;
-        let shortcutsController: {
-            refresh: (snapshot: KeybindingSnapshot) => void;
-            renderList: () => void;
-        } | null = null;
+        let shortcutsController: ShortcutsPageController | null = null;
+        let conflictsController: ConflictsPageController | null = null;
 
         const applySnapshot = (snapshot: KeybindingSnapshot): void => {
+            if (windowClosed)
+                return;
             shortcutsController?.refresh(snapshot);
+            conflictsController?.refresh(snapshot);
             if (overviewStatLabels)
                 this._updateOverviewStats(overviewStatLabels, snapshot);
+        };
+
+        const handleMutationResult = (
+            result: MutationResult,
+            successMessage?: string
+        ): void => {
+            if (windowClosed)
+                return;
+            if (!result.ok) {
+                this._showToast(window, result.error ?? _('Failed to update shortcut.'));
+                return;
+            }
+            if (successMessage)
+                this._showToast(window, successMessage);
+            applySnapshot(result.snapshot);
         };
 
         shortcutsController = this._buildShortcutsPage(
@@ -58,22 +116,51 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             settings,
             service,
             initialSnapshot,
-            applySnapshot
+            handleMutationResult
         );
+
+        conflictsController = createConflictsPage(initialSnapshot, {
+            onNavigateToAction: (action: ActionRecord) => {
+                if (
+                    action.capability === CAPABILITIES.STATIC_READONLY &&
+                    !settings.get_boolean('show-static-bindings')
+                ) {
+                    settings.set_boolean('show-static-bindings', true);
+                }
+                shortcutsController?.focusAction(action);
+                if (shortcutsController && typeof window.set_visible_page === 'function')
+                    window.set_visible_page(shortcutsController.page);
+            },
+            onRemoveBinding: (action: ActionRecord, accel: string) => {
+                const result = service.removeBinding(action.id, accel);
+                handleMutationResult(
+                    result,
+                    `Removed shortcut from "${action.title}"`
+                );
+            },
+        });
+        window.add(conflictsController.page);
+
         overviewStatLabels = this._buildOverviewPage(
             window,
             settings,
-            initialSnapshot
+            service,
+            initialSnapshot,
+            () => windowClosed,
+            applySnapshot
         );
 
         let refreshTimerId: number | null = null;
         const scheduleRefresh = (): void => {
+            if (windowClosed)
+                return;
             if (refreshTimerId !== null)
                 GLib.Source.remove(refreshTimerId);
 
             refreshTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
                 refreshTimerId = null;
-                applySnapshot(service.loadAll());
+                if (!windowClosed)
+                    applySnapshot(service.loadAll());
                 return GLib.SOURCE_REMOVE;
             });
         };
@@ -85,11 +172,13 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         const staticSignalId: number = settings.connect(
             'changed::show-static-bindings',
             () => {
-                shortcutsController.renderList();
+                if (!windowClosed)
+                    shortcutsController?.renderList();
             }
         );
 
         window.connect('close-request', () => {
+            windowClosed = true;
             settings.disconnect(staticSignalId);
             disposeWatch();
             if (refreshTimerId !== null) {
@@ -125,8 +214,8 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         settings: any,
         service: KeybindingService,
         initialSnapshot: KeybindingSnapshot,
-        onSnapshotUpdated: (snapshot: KeybindingSnapshot) => void
-    ): {refresh: (snapshot: KeybindingSnapshot) => void; renderList: () => void} {
+        handleMutationResult: (result: MutationResult, successMessage?: string) => void
+    ): ShortcutsPageController {
         const page = new Adw.PreferencesPage({
             title: _('Shortcuts'),
             icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
@@ -141,7 +230,7 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
         let categories = this._buildCategories(initialSnapshot);
         let selectedCategoryId = categories[0].id;
-        let isUpdatingCategories = false;
+        let suppressFilterSignals = false;
         const expandedActionIds = new Set<string>();
 
         const categoryRow = new Adw.ComboRow({
@@ -158,30 +247,46 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
         let listGroup: any = null;
 
-        const handleMutationResult = (
-            result: MutationResult,
-            successMessage?: string
-        ): void => {
-            if (!result.ok) {
-                this._showToast(window, result.error ?? _('Failed to update shortcut.'));
-                return;
-            }
-            if (successMessage)
-                this._showToast(window, successMessage);
-            onSnapshotUpdated(result.snapshot);
-        };
-
         const rowCallbacks: ActionRowCallbacks = {
             onAdd: (action: ActionRecord) => {
                 openShortcutCaptureDialog({
                     window,
                     action,
                     onCapture: (accel: string) => {
-                        const result = service.addBinding(action.id, accel);
-                        handleMutationResult(
-                            result,
-                            `Added shortcut to "${action.title}"`
+                        const conflicts = service.findConflictsForAccelerator(
+                            accel,
+                            action.id
                         );
+                        if (conflicts.length === 0) {
+                            const result = service.addBinding(action.id, accel);
+                            handleMutationResult(
+                                result,
+                                `Added shortcut to "${action.title}"`
+                            );
+                            return;
+                        }
+
+                        openConflictWarningDialog({
+                            window,
+                            targetAction: action,
+                            accelerator: accel,
+                            conflictingActions: conflicts,
+                            onDecision: decision => {
+                                if (decision === 'keep') {
+                                    const result = service.addBinding(action.id, accel);
+                                    handleMutationResult(
+                                        result,
+                                        `Added shortcut to "${action.title}" (kept existing bindings)`
+                                    );
+                                } else if (decision === 'reassign') {
+                                    const result = service.reassignBinding(action.id, accel);
+                                    handleMutationResult(
+                                        result,
+                                        `Reassigned shortcut to "${action.title}"`
+                                    );
+                                }
+                            },
+                        });
                     },
                 });
             },
@@ -226,7 +331,7 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                 description:
                     actions.length === 0
                         ? _('No matching shortcuts.')
-                        : _(`${actions.length} discovered actions`),
+                        : `${actions.length} discovered actions`,
             });
 
             for (const action of actions) {
@@ -243,7 +348,7 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         };
 
         const refresh = (snapshot: KeybindingSnapshot): void => {
-            isUpdatingCategories = true;
+            suppressFilterSignals = true;
             categories = this._buildCategories(snapshot);
             const nextIndex = Math.max(
                 0,
@@ -251,21 +356,35 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             );
             categoryRow.set_model(Gtk.StringList.new(categories.map(c => c.title)));
             categoryRow.set_selected(nextIndex);
-            isUpdatingCategories = false;
+            suppressFilterSignals = false;
+            renderList();
+        };
+
+        const focusAction = (action: ActionRecord): void => {
+            suppressFilterSignals = true;
+            const targetIndex = categories.findIndex(c => c.id === action.groupId);
+            categoryRow.set_selected(targetIndex >= 0 ? targetIndex : 0);
+            searchRow.set_text(action.path ? action.title : action.key);
+            expandedActionIds.add(action.id);
+            suppressFilterSignals = false;
             renderList();
         };
 
         categoryRow.connect('notify::selected', () => {
-            if (isUpdatingCategories)
+            if (suppressFilterSignals)
                 return;
             renderList();
         });
-        searchRow.connect('changed', renderList);
+        searchRow.connect('changed', () => {
+            if (suppressFilterSignals)
+                return;
+            renderList();
+        });
 
         renderList();
         window.add(page);
 
-        return {refresh, renderList};
+        return {page, refresh, renderList, focusAction};
     }
 
     private _updateOverviewStats(
@@ -282,10 +401,160 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         );
     }
 
+    private _startExportBackup(
+        window: any,
+        service: KeybindingService,
+        isClosed: () => boolean
+    ): void {
+        const {filters, defaultFilter} = createJsonFileFilters();
+        const fileDialog = new Gtk.FileDialog({
+            title: _('Export Shortcuts Backup'),
+            initial_name: formatBackupFilename(),
+            filters,
+            default_filter: defaultFilter,
+        });
+
+        fileDialog.save(window, null, (_dlg: any, res: any) => {
+            let file: any;
+            try {
+                file = fileDialog.save_finish(res);
+            } catch (err) {
+                if (!isDialogDismissed(err) && !isClosed()) {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    this._showToast(window, `Export failed: ${msg}`);
+                }
+                return;
+            }
+
+            if (!file || isClosed())
+                return;
+
+            const jsonText = serializeBackup(service.getSnapshot());
+            const bytes = new GLib.Bytes(new TextEncoder().encode(jsonText));
+
+            file.replace_contents_bytes_async(
+                bytes,
+                null,
+                false,
+                Gio.FileCreateFlags.REPLACE_DESTINATION,
+                null,
+                (_f: any, writeRes: any) => {
+                    if (isClosed())
+                        return;
+                    try {
+                        file.replace_contents_finish(writeRes);
+                        const name = file.get_basename() ?? 'backup.json';
+                        this._showToast(window, `Exported shortcuts backup to ${name}`);
+                    } catch (err) {
+                        const msg = err instanceof Error ? err.message : String(err);
+                        this._showToast(window, `Failed to write backup: ${msg}`);
+                    }
+                }
+            );
+        });
+    }
+
+    private _startImportBackup(
+        window: any,
+        service: KeybindingService,
+        isClosed: () => boolean,
+        applySnapshot: (snapshot: KeybindingSnapshot) => void
+    ): void {
+        const {filters, defaultFilter} = createJsonFileFilters();
+        const fileDialog = new Gtk.FileDialog({
+            title: _('Import Shortcuts Backup'),
+            filters,
+            default_filter: defaultFilter,
+        });
+
+        fileDialog.open(window, null, (_dlg: any, res: any) => {
+            let file: any;
+            try {
+                file = fileDialog.open_finish(res);
+            } catch (err) {
+                if (!isDialogDismissed(err) && !isClosed()) {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    this._showToast(window, `Import failed: ${msg}`);
+                }
+                return;
+            }
+
+            if (!file || isClosed())
+                return;
+
+            file.load_contents_async(null, (_f: any, loadRes: any) => {
+                if (isClosed())
+                    return;
+
+                let text: string;
+                try {
+                    const [, contents] = file.load_contents_finish(loadRes);
+                    text = new TextDecoder('utf-8').decode(contents);
+                } catch (err) {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    this._showToast(window, `Failed to read backup file: ${msg}`);
+                    return;
+                }
+
+                const parsed = parseBackup(text);
+                if (!parsed.ok) {
+                    this._showToast(window, parsed.error);
+                    return;
+                }
+
+                const plan = service.planBackupImport(parsed.backup);
+                if (plan.changes.length === 0) {
+                    this._showToast(
+                        window,
+                        `Backup matches current shortcuts (${plan.unchanged.length} unchanged, ${plan.skipped.length} skipped)`
+                    );
+                    return;
+                }
+
+                const confirmDialog = new Adw.AlertDialog({
+                    heading: _('Import Shortcuts Backup?'),
+                    body: `This backup will update ${plan.changes.length} shortcut action(s). ${plan.unchanged.length} action(s) already match and ${plan.skipped.length} unavailable or read-only entries will be skipped.`,
+                    body_use_markup: false,
+                });
+                confirmDialog.add_response('cancel', _('Cancel'));
+                confirmDialog.add_response('import', _('Import'));
+                confirmDialog.set_response_appearance(
+                    'import',
+                    Adw.ResponseAppearance.SUGGESTED
+                );
+                confirmDialog.set_default_response('cancel');
+                confirmDialog.set_close_response('cancel');
+
+                confirmDialog.connect('response', (_alert: any, responseId: string) => {
+                    if (responseId !== 'import' || isClosed())
+                        return;
+                    const result = service.applyBackupImport(parsed.backup);
+                    applySnapshot(result.snapshot);
+                    if (result.ok) {
+                        this._showToast(
+                            window,
+                            `Imported ${result.applied} shortcut action(s) (${result.skipped} skipped)`
+                        );
+                    } else {
+                        this._showToast(
+                            window,
+                            `Imported ${result.applied} action(s) with ${result.errors.length} error(s)`
+                        );
+                    }
+                });
+
+                confirmDialog.present(window);
+            });
+        });
+    }
+
     private _buildOverviewPage(
         window: any,
         settings: any,
-        snapshot: KeybindingSnapshot
+        service: KeybindingService,
+        snapshot: KeybindingSnapshot,
+        isClosed: () => boolean,
+        applySnapshot: (snapshot: KeybindingSnapshot) => void
     ): OverviewStatLabels {
         const page = new Adw.PreferencesPage({
             title: _('Overview'),
@@ -320,6 +589,48 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         );
         settingsGroup.add(staticRow);
         page.add(settingsGroup);
+
+        const backupGroup = new Adw.PreferencesGroup({
+            title: _('Backup & Recovery'),
+            description: _(
+                'Export or restore all multi-binding GNOME shortcuts as JSON before making bulk changes.'
+            ),
+        });
+
+        const exportRow = new Adw.ActionRow({
+            title: _('Export Shortcuts Backup'),
+            subtitle: _('Save all multi-binding shortcuts to a versioned JSON file'),
+            activatable: true,
+        });
+        const exportButton = new Gtk.Button({
+            label: _('Export…'),
+            valign: Gtk.Align.CENTER,
+        });
+        const triggerExport = (): void => {
+            this._startExportBackup(window, service, isClosed);
+        };
+        exportButton.connect('clicked', triggerExport);
+        exportRow.connect('activated', triggerExport);
+        exportRow.add_suffix(exportButton);
+        backupGroup.add(exportRow);
+
+        const importRow = new Adw.ActionRow({
+            title: _('Import Shortcuts Backup'),
+            subtitle: _('Preview and restore multi-binding shortcuts from a JSON backup file'),
+            activatable: true,
+        });
+        const importButton = new Gtk.Button({
+            label: _('Import…'),
+            valign: Gtk.Align.CENTER,
+        });
+        const triggerImport = (): void => {
+            this._startImportBackup(window, service, isClosed, applySnapshot);
+        };
+        importButton.connect('clicked', triggerImport);
+        importRow.connect('activated', triggerImport);
+        importRow.add_suffix(importButton);
+        backupGroup.add(importRow);
+        page.add(backupGroup);
 
         const statsGroup = new Adw.PreferencesGroup({
             title: _('Discovery Summary'),

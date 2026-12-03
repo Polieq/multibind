@@ -1,5 +1,14 @@
 // GNOME Shell & GJS ESM Module Declarations
 
+declare class TextEncoder {
+    encode(input?: string): Uint8Array;
+}
+
+declare class TextDecoder {
+    constructor(label?: string);
+    decode(input?: Uint8Array): string;
+}
+
 declare module 'gi://Gio?version=2.0' {
     const Gio: any;
     export default Gio;

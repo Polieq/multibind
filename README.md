@@ -4,22 +4,24 @@
 
 GNOME's underlying GSettings schemas for window management, Mutter, GNOME Shell, and media keys already store keybindings as string arrays (`as`), allowing multiple shortcuts per action. However, GNOME Settings typically exposes a single shortcut slot per action. MultiBind provides a dedicated, HIG-aligned interface on top of GSettings—without patching GNOME Shell, Mutter, or GNOME Control Center.
 
-## Current Status (Phase 2 — Safe Multi-Binding Editing)
+## Current Status (Phase 3 — Conflict Resolution & Safety Workflows)
 
-The repository provides the GNOME Shell extension foundation, read-only discovery, and **safe editing for multi-binding (`as`) GNOME keybindings**:
+The repository provides the GNOME Shell extension foundation, read-only discovery, safe multi-binding editing, and **conflict resolution + JSON backup workflows**:
 
 - Inspects installed GNOME 51 GSettings schemas safely via `Gio.SettingsSchemaSource`.
 - Classifies each action by capability:
   - **Multi-binding (`as`):** Window Manager (`org.gnome.desktop.wm.keybindings`), Mutter (`org.gnome.mutter.keybindings`, `org.gnome.mutter.wayland.keybindings`), GNOME Shell (`org.gnome.shell.keybindings`), and editable Media Keys (`org.gnome.settings-daemon.plugins.media-keys`).
   - **Static hardware bindings (`static-readonly`):** `*-static` keys in `media-keys` (shown for transparency and conflict detection; never modified).
   - **Single-binding only (`s`):** Custom shortcuts (`org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`) and single-string Mutter keys (`overlay-key`, `locate-pointer-key`).
-- Detects cross-schema accelerator conflicts.
-- Lets you expand any `multi` action in the libadwaita Preferences UI (`src/prefs.ts`) to:
+- Detects cross-schema accelerator conflicts and warns interactively before saving a colliding shortcut (**Cancel**, **Keep Both**, or **Reassign** from writable actions).
+- Includes a dedicated **Conflicts** tab in the Preferences UI grouping colliding actions per shortcut with one-click **Go to Action** navigation and quick removal.
+- Lets you expand any `multi` action in the **Shortcuts** tab (`src/prefs.ts`) to:
   - Capture and add alternative shortcuts via an interactive `Adw.Dialog` with Wayland shortcut inhibition (`Gdk.Toplevel.inhibit_system_shortcuts()`).
   - Remove individual shortcuts from an action without affecting its other bindings.
   - Reset an action back to its GSettings schema default (`Gio.Settings.reset()`).
+- Exports and imports versioned JSON backups of multi-binding shortcuts (with dry-run preview confirmation) from the **Overview** tab.
 - Watches GSettings `changed` signals so external shortcut edits refresh the preferences UI live.
-- Provides a lightweight top-bar indicator (`src/extension.ts`) and a libadwaita Preferences UI (`src/prefs.ts`) using `Adw.PreferencesPage`, `Adw.ExpanderRow`, `Adw.ActionRow`, and `Adw.ShortcutLabel`.
+- Provides a lightweight top-bar indicator (`src/extension.ts`) and a libadwaita Preferences UI (`src/prefs.ts`) using `Adw.PreferencesPage`, `Adw.ExpanderRow`, `Adw.ActionRow`, `Adw.AlertDialog`, `Adw.StatusPage`, and `Adw.ShortcutLabel`.
 
 ## Quick Start
 
