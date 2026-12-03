@@ -1,3 +1,5 @@
+import GLib from 'gi://GLib?version=2.0';
+
 import {BACKUP_FORMAT, BACKUP_VERSION} from '../dist/core/backupCodec.js';
 import {GSettingsBackend} from '../dist/core/gsettingsBackend.js';
 import {CAPABILITIES, createActionRecord} from '../dist/core/keybindingModel.js';
@@ -473,6 +475,70 @@ export function buildKeybindingServiceSuite() {
         assertEqual(backend.writeCalls, 1);
         assertDeepEqual(service.getActionById(wmClose.id).bindings, ['<Alt>F4', '<Super>q']);
         assertDeepEqual(service.getActionById(staticKey.id).bindings, ['XF86AudioRaiseVolume']);
+    });
+
+    suite.test('keeps precomputed search index fresh across mutations and filters 250+ actions fast', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'WM', description: '', schemaId: 'org.gnome.desktop.wm.keybindings'},
+        ];
+
+        const actions = [];
+        for (let i = 0; i < 250; i++) {
+            actions.push(
+                createActionRecord({
+                    schemaId: 'org.gnome.desktop.wm.keybindings',
+                    groupId: 'wm',
+                    groupTitle: 'WM',
+                    key: `action-${i}`,
+                    title: `Window Action ${i}`,
+                    description: `Description for synthetic action ${i}`,
+                    bindings: [`<Super>F${(i % 12) + 1}`],
+                    defaultBindings: [`<Super>F${(i % 12) + 1}`],
+                    capability: CAPABILITIES.MULTI,
+                    valueType: 'as',
+                })
+            );
+        }
+
+        const backend = new MockBackend({
+            wm: {available: true, actions, error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        // Initially no action has <Ctrl><Alt>F12
+        assertEqual(service.filterActions({query: '<Ctrl><Alt>F12'}).length, 0);
+
+        // Adding a binding must immediately update the search index
+        const targetId = actions[0].id;
+        const added = service.addBinding(targetId, '<Ctrl><Alt>F12');
+        assertEqual(added.ok, true);
+        const foundAfterAdd = service.filterActions({query: 'ctrl><alt>f12'});
+        assertEqual(foundAfterAdd.length, 1);
+        assertEqual(foundAfterAdd[0].id, targetId);
+
+        // Removing the binding must immediately remove it from search results
+        const removed = service.removeBinding(targetId, '<Ctrl><Alt>F12');
+        assertEqual(removed.ok, true);
+        assertEqual(service.filterActions({query: '<Ctrl><Alt>F12'}).length, 0);
+
+        // Resetting must keep default bindings searchable
+        service.addBinding(targetId, '<Shift><Super>k');
+        assertEqual(service.filterActions({query: '<Shift><Super>k'}).length, 1);
+        const reset = service.resetAction(targetId);
+        assertEqual(reset.ok, true);
+        assertEqual(service.filterActions({query: '<Shift><Super>k'}).length, 0);
+
+        // Regression guard: 200 filter passes over 250 actions should complete well under 100ms
+        const queries = ['window', 'action-199', 'super>f1', 'synthetic', 'nomatch', ''];
+        const startUs = GLib.get_monotonic_time();
+        for (let i = 0; i < 200; i++)
+            service.filterActions({query: queries[i % queries.length]});
+        const elapsedMs = (GLib.get_monotonic_time() - startUs) / 1000;
+        assert(
+            elapsedMs < 100,
+            `Expected 200 filterActions calls over 250 actions to finish in <100ms, took ${elapsedMs.toFixed(2)}ms`
+        );
     });
 
     return suite;

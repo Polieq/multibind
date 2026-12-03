@@ -27,6 +27,7 @@ export interface ActionRowController {
     readonly actionId: string;
     readonly isExpander: boolean;
     update(action: ActionRecord, conflicts: readonly ActionConflict[]): void;
+    setExpanded(expanded: boolean): void;
 }
 
 function escapeMarkup(text: string): string {
@@ -293,6 +294,9 @@ export function createActionRowController(
                 row.set_tooltip_text(nextAction.description || null);
                 populateHeaderSuffix(suffixBox, nextAction, nextConflicts);
             },
+            setExpanded(_expanded: boolean): void {
+                // Non-expander ActionRow has no expanded state.
+            },
         };
     }
 
@@ -310,12 +314,10 @@ export function createActionRowController(
     expander.add_suffix(suffixBox);
 
     let currentAction = initialAction;
-    const controls = isEditable
-        ? createControlsChildRow(() => currentAction, options.callbacks)
-        : null;
-    if (controls)
-        expander.add_row(controls.row);
-
+    let currentConflicts: readonly ActionConflict[] = initialConflicts;
+    let controls: ReturnType<typeof createControlsChildRow> | null = null;
+    let childrenPopulated = false;
+    let childrenDirty = false;
     const bindingRows: any[] = [];
 
     const populateBindingRows = (
@@ -354,16 +356,34 @@ export function createActionRowController(
         }
     };
 
-    populateBindingRows(initialAction, initialConflicts);
+    const ensureChildrenPopulated = (): void => {
+        if (!childrenPopulated) {
+            if (isEditable) {
+                controls = createControlsChildRow(() => currentAction, options.callbacks);
+                expander.add_row(controls.row);
+            }
+            populateBindingRows(currentAction, currentConflicts);
+            childrenPopulated = true;
+            childrenDirty = false;
+            return;
+        }
 
-    if (options.callbacks?.onExpandedChange) {
-        expander.connect('notify::expanded', () => {
-            options.callbacks?.onExpandedChange?.(
-                initialAction.id,
-                expander.get_expanded()
-            );
-        });
-    }
+        if (childrenDirty) {
+            controls?.sync(currentAction);
+            populateBindingRows(currentAction, currentConflicts);
+            childrenDirty = false;
+        }
+    };
+
+    if (options.expanded)
+        ensureChildrenPopulated();
+
+    expander.connect('notify::expanded', () => {
+        const isExpanded = Boolean(expander.get_expanded());
+        if (isExpanded)
+            ensureChildrenPopulated();
+        options.callbacks?.onExpandedChange?.(initialAction.id, isExpanded);
+    });
 
     return {
         widget: expander,
@@ -375,13 +395,25 @@ export function createActionRowController(
                 return;
             lastSignature = nextSignature;
             currentAction = nextAction;
+            currentConflicts = nextConflicts;
 
             expander.set_title(escapeMarkup(nextAction.title));
             expander.set_subtitle(escapeMarkup(buildSubtitle(nextAction, nextConflicts)));
             expander.set_tooltip_text(nextAction.description || null);
             populateHeaderSuffix(suffixBox, nextAction, nextConflicts);
-            controls?.sync(nextAction);
-            populateBindingRows(nextAction, nextConflicts);
+
+            if (expander.get_expanded()) {
+                childrenDirty = true;
+                ensureChildrenPopulated();
+            } else {
+                childrenDirty = true;
+            }
+        },
+        setExpanded(expanded: boolean): void {
+            if (expanded)
+                ensureChildrenPopulated();
+            if (Boolean(expander.get_expanded()) !== expanded)
+                expander.set_expanded(expanded);
         },
     };
 }

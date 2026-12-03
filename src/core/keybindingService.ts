@@ -93,6 +93,7 @@ export class KeybindingService {
     private _groups: DiscoveredGroup[] = [];
     private _actions: ActionRecord[] = [];
     private _conflicts: ConflictReport = detectConflicts([]);
+    private _searchHaystacks: Map<string, string> = new Map();
 
     constructor(backend: KeybindingBackend, catalog: readonly SchemaCatalogEntry[] = SCHEMA_CATALOG) {
         this._backend = backend;
@@ -124,8 +125,28 @@ export class KeybindingService {
         this._groups = groups;
         this._actions = allActions;
         this._conflicts = detectConflicts(allActions);
+        this._searchHaystacks = this._buildSearchIndex(allActions);
 
         return this.getSnapshot();
+    }
+
+    private _buildSearchIndex(actions: readonly ActionRecord[]): Map<string, string> {
+        const index = new Map<string, string>();
+        for (const action of actions) {
+            index.set(
+                action.id,
+                [
+                    action.title,
+                    action.key,
+                    action.schemaId,
+                    action.description,
+                    ...action.bindings,
+                ]
+                    .join(' ')
+                    .toLowerCase()
+            );
+        }
+        return index;
     }
 
     getSnapshot(): KeybindingSnapshot {
@@ -478,13 +499,17 @@ export class KeybindingService {
             if (normalizedQuery === '')
                 return true;
 
-            const haystack = [
-                action.title,
-                action.key,
-                action.schemaId,
-                action.description,
-                ...action.bindings,
-            ].join(' ').toLowerCase();
+            const haystack =
+                this._searchHaystacks.get(action.id) ??
+                [
+                    action.title,
+                    action.key,
+                    action.schemaId,
+                    action.description,
+                    ...action.bindings,
+                ]
+                    .join(' ')
+                    .toLowerCase();
 
             return haystack.includes(normalizedQuery);
         });

@@ -44,6 +44,15 @@ interface OverviewStatLabels {
     conflictingAccelerators: any;
 }
 
+interface ActionRowEntry {
+    readonly controller: ActionRowController;
+    visible: boolean;
+}
+
+const IMMEDIATE_VISIBLE_LIMIT = 20;
+const REVEAL_BATCH_SIZE = 12;
+const REVEAL_INTERVAL_MS = 16;
+
 interface ShortcutsPageController {
     readonly page: any;
     refresh(snapshot: KeybindingSnapshot): void;
@@ -271,7 +280,54 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
         const listGroup = new Adw.PreferencesGroup();
         page.add(listGroup);
-        let renderedRows: ActionRowController[] = [];
+        let allRows: ActionRowEntry[] = [];
+        const rowByActionId = new Map<string, ActionRowEntry>();
+        let lastListTitle: string | null = null;
+        let lastListDescription: string | null = null;
+        let revealTimerId: number | null = null;
+        let pendingReveal: ActionRowEntry[] = [];
+        let pendingRevealIndex = 0;
+
+        const cancelPendingReveal = (): void => {
+            if (revealTimerId !== null) {
+                GLib.Source.remove(revealTimerId);
+                revealTimerId = null;
+            }
+            pendingReveal = [];
+            pendingRevealIndex = 0;
+        };
+
+        const schedulePendingReveal = (): void => {
+            if (pendingRevealIndex >= pendingReveal.length || revealTimerId !== null)
+                return;
+
+            revealTimerId = GLib.timeout_add(
+                GLib.PRIORITY_LOW,
+                REVEAL_INTERVAL_MS,
+                () => {
+                    const end = Math.min(
+                        pendingRevealIndex + REVEAL_BATCH_SIZE,
+                        pendingReveal.length
+                    );
+                    for (; pendingRevealIndex < end; pendingRevealIndex++) {
+                        const entry = pendingReveal[pendingRevealIndex];
+                        if (!entry.visible) {
+                            entry.visible = true;
+                            entry.controller.widget.set_visible(true);
+                        }
+                    }
+
+                    if (pendingRevealIndex >= pendingReveal.length) {
+                        revealTimerId = null;
+                        pendingReveal = [];
+                        pendingRevealIndex = 0;
+                        return GLib.SOURCE_REMOVE;
+                    }
+
+                    return GLib.SOURCE_CONTINUE;
+                }
+            );
+        };
 
         const rowCallbacks: ActionRowCallbacks = {
             onAdd: (action: ActionRecord) => {
@@ -335,7 +391,50 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             },
         };
 
-        const renderList = (preserveScroll = false): void => {
+        const syncRows = (snapshot: KeybindingSnapshot): void => {
+            const actions = snapshot.actions;
+            const sameStructure =
+                actions.length === allRows.length &&
+                actions.every(
+                    (action, idx) =>
+                        allRows[idx].controller.actionId === action.id &&
+                        allRows[idx].controller.isExpander === shouldUseExpander(action)
+                );
+
+            if (sameStructure) {
+                for (let i = 0; i < actions.length; i++) {
+                    const action = actions[i];
+                    const conflicts = service.getConflictsForAction(action.id);
+                    allRows[i].controller.update(action, conflicts);
+                }
+                return;
+            }
+
+            for (const entry of allRows)
+                listGroup.remove(entry.controller.widget);
+            allRows = [];
+            rowByActionId.clear();
+
+            for (const action of actions) {
+                const conflicts = service.getConflictsForAction(action.id);
+                const controller = createActionRowController(action, conflicts, {
+                    expanded: expandedActionIds.has(action.id),
+                    callbacks: rowCallbacks,
+                });
+                controller.widget.set_visible(false);
+                listGroup.add(controller.widget);
+                const entry: ActionRowEntry = {controller, visible: false};
+                allRows.push(entry);
+                rowByActionId.set(action.id, entry);
+            }
+        };
+
+        const applyFilter = (
+            preserveScroll = false,
+            progressive = !preserveScroll
+        ): void => {
+            cancelPendingReveal();
+
             const doUpdate = (): void => {
                 const selectedIndex: number = categoryRow.get_selected();
                 const selected = categories[selectedIndex] ?? categories[0];
@@ -348,44 +447,58 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                     includeStatic,
                 });
 
-                listGroup.set_title(escapeMarkup(selected.title));
-                listGroup.set_description(
-                    escapeMarkup(
-                        actions.length === 0
-                            ? _('No matching shortcuts.')
-                            : `${actions.length} discovered actions`
-                    )
-                );
-
-                const sameStructure =
-                    actions.length === renderedRows.length &&
-                    actions.every(
-                        (action, idx) =>
-                            renderedRows[idx].actionId === action.id &&
-                            renderedRows[idx].isExpander === shouldUseExpander(action)
-                    );
-
-                if (sameStructure) {
-                    for (let i = 0; i < actions.length; i++) {
-                        const action = actions[i];
-                        const conflicts = service.getConflictsForAction(action.id);
-                        renderedRows[i].update(action, conflicts);
-                    }
-                    return;
+                const nextTitle = escapeMarkup(selected.title);
+                if (nextTitle !== lastListTitle) {
+                    lastListTitle = nextTitle;
+                    listGroup.set_title(nextTitle);
                 }
 
-                for (const rowController of renderedRows)
-                    listGroup.remove(rowController.widget);
-                renderedRows = [];
+                const nextDescription = escapeMarkup(
+                    actions.length === 0
+                        ? _('No matching shortcuts.')
+                        : `${actions.length} discovered actions`
+                );
+                if (nextDescription !== lastListDescription) {
+                    lastListDescription = nextDescription;
+                    listGroup.set_description(nextDescription);
+                }
 
-                for (const action of actions) {
-                    const conflicts = service.getConflictsForAction(action.id);
-                    const controller = createActionRowController(action, conflicts, {
-                        expanded: expandedActionIds.has(action.id),
-                        callbacks: rowCallbacks,
-                    });
-                    listGroup.add(controller.widget);
-                    renderedRows.push(controller);
+                const matchingIds = new Set<string>();
+                for (const action of actions)
+                    matchingIds.add(action.id);
+
+                const deferred: ActionRowEntry[] = [];
+                let matchIndex = 0;
+
+                for (const entry of allRows) {
+                    const matches = matchingIds.has(entry.controller.actionId);
+                    if (!matches) {
+                        if (entry.visible) {
+                            entry.visible = false;
+                            entry.controller.widget.set_visible(false);
+                        }
+                        continue;
+                    }
+
+                    const showImmediately =
+                        !progressive || matchIndex < IMMEDIATE_VISIBLE_LIMIT;
+                    matchIndex++;
+
+                    if (entry.visible)
+                        continue;
+
+                    if (showImmediately) {
+                        entry.visible = true;
+                        entry.controller.widget.set_visible(true);
+                    } else {
+                        deferred.push(entry);
+                    }
+                }
+
+                if (deferred.length > 0) {
+                    pendingReveal = deferred;
+                    pendingRevealIndex = 0;
+                    schedulePendingReveal();
                 }
             };
 
@@ -395,7 +508,12 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                 doUpdate();
         };
 
+        const renderList = (preserveScroll = false): void => {
+            applyFilter(preserveScroll, !preserveScroll);
+        };
+
         const refresh = (snapshot: KeybindingSnapshot): void => {
+            cancelPendingReveal();
             scrollPreserver.preserveDuring(() => {
                 const nextCategories = this._buildCategories(snapshot);
                 const categoriesChanged =
@@ -421,32 +539,36 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                     suppressFilterSignals = false;
                 }
 
-                renderList(false);
+                syncRows(snapshot);
+                applyFilter(false, false);
             }, listGroup);
         };
 
         const focusAction = (action: ActionRecord): void => {
+            cancelPendingReveal();
             suppressFilterSignals = true;
             const targetIndex = categories.findIndex(c => c.id === action.groupId);
             categoryRow.set_selected(targetIndex >= 0 ? targetIndex : 0);
             searchRow.set_text(action.path ? action.title : action.key);
             expandedActionIds.add(action.id);
+            rowByActionId.get(action.id)?.controller.setExpanded(true);
             suppressFilterSignals = false;
-            renderList(false);
+            applyFilter(false, false);
         };
 
         categoryRow.connect('notify::selected', () => {
             if (suppressFilterSignals)
                 return;
-            renderList(false);
+            applyFilter(false, true);
         });
         searchRow.connect('changed', () => {
             if (suppressFilterSignals)
                 return;
-            renderList(false);
+            applyFilter(false, true);
         });
 
-        renderList(false);
+        syncRows(initialSnapshot);
+        applyFilter(false, true);
         window.add(page);
 
         return {
@@ -454,7 +576,10 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             refresh,
             renderList,
             focusAction,
-            dispose: () => scrollPreserver.dispose(),
+            dispose: () => {
+                cancelPendingReveal();
+                scrollPreserver.dispose();
+            },
         };
     }
 
