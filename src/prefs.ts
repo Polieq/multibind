@@ -16,12 +16,18 @@ import {
     type KeybindingSnapshot,
     type MutationResult,
 } from './core/keybindingService.js';
-import {createActionRow, type ActionRowCallbacks} from './ui/actionRow.js';
+import {
+    createActionRowController,
+    shouldUseExpander,
+    type ActionRowCallbacks,
+    type ActionRowController,
+} from './ui/actionRow.js';
 import {openConflictWarningDialog} from './ui/conflictDialog.js';
 import {
     createConflictsPage,
     type ConflictsPageController,
 } from './ui/conflictsPage.js';
+import {createScrollPreserver} from './ui/scrollPreserver.js';
 import {openShortcutCaptureDialog} from './ui/shortcutCaptureDialog.js';
 
 interface CategoryOption {
@@ -41,8 +47,9 @@ interface OverviewStatLabels {
 interface ShortcutsPageController {
     readonly page: any;
     refresh(snapshot: KeybindingSnapshot): void;
-    renderList(): void;
+    renderList(preserveScroll?: boolean): void;
     focusAction(action: ActionRecord): void;
+    dispose(): void;
 }
 
 function escapeMarkup(text: string): string {
@@ -126,7 +133,7 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             handleMutationResult
         );
 
-        conflictsController = createConflictsPage(initialSnapshot, {
+        conflictsController = createConflictsPage(window, initialSnapshot, {
             onNavigateToAction: (action: ActionRecord) => {
                 if (
                     action.capability === CAPABILITIES.STATIC_READONLY &&
@@ -185,7 +192,7 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             'changed::show-static-bindings',
             () => {
                 if (!windowClosed)
-                    shortcutsController?.renderList();
+                    shortcutsController?.renderList(true);
             }
         );
 
@@ -194,6 +201,8 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             ioCancellable.cancel();
             settings.disconnect(staticSignalId);
             disposeWatch();
+            shortcutsController?.dispose();
+            conflictsController?.dispose();
             if (refreshTimerId !== null) {
                 GLib.Source.remove(refreshTimerId);
                 refreshTimerId = null;
@@ -234,6 +243,8 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
         });
 
+        const scrollPreserver = createScrollPreserver(page, window);
+
         const filterGroup = new Adw.PreferencesGroup({
             title: _('GNOME Keybindings'),
             description: _(
@@ -258,7 +269,9 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         filterGroup.add(searchRow);
         page.add(filterGroup);
 
-        let listGroup: any = null;
+        const listGroup = new Adw.PreferencesGroup();
+        page.add(listGroup);
+        let renderedRows: ActionRowController[] = [];
 
         const rowCallbacks: ActionRowCallbacks = {
             onAdd: (action: ActionRecord) => {
@@ -322,56 +335,94 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             },
         };
 
-        const renderList = (): void => {
-            if (listGroup) {
-                page.remove(listGroup);
-                listGroup = null;
-            }
+        const renderList = (preserveScroll = false): void => {
+            const doUpdate = (): void => {
+                const selectedIndex: number = categoryRow.get_selected();
+                const selected = categories[selectedIndex] ?? categories[0];
+                selectedCategoryId = selected.id;
 
-            const selectedIndex: number = categoryRow.get_selected();
-            const selected = categories[selectedIndex] ?? categories[0];
-            selectedCategoryId = selected.id;
+                const includeStatic: boolean = settings.get_boolean('show-static-bindings');
+                const actions = service.filterActions({
+                    groupId: selected.id,
+                    query: searchRow.get_text(),
+                    includeStatic,
+                });
 
-            const includeStatic: boolean = settings.get_boolean('show-static-bindings');
-            const actions = service.filterActions({
-                groupId: selected.id,
-                query: searchRow.get_text(),
-                includeStatic,
-            });
+                listGroup.set_title(escapeMarkup(selected.title));
+                listGroup.set_description(
+                    escapeMarkup(
+                        actions.length === 0
+                            ? _('No matching shortcuts.')
+                            : `${actions.length} discovered actions`
+                    )
+                );
 
-            listGroup = new Adw.PreferencesGroup({
-                title: escapeMarkup(selected.title),
-                description: escapeMarkup(
-                    actions.length === 0
-                        ? _('No matching shortcuts.')
-                        : `${actions.length} discovered actions`
-                ),
-            });
+                const sameStructure =
+                    actions.length === renderedRows.length &&
+                    actions.every(
+                        (action, idx) =>
+                            renderedRows[idx].actionId === action.id &&
+                            renderedRows[idx].isExpander === shouldUseExpander(action)
+                    );
 
-            for (const action of actions) {
-                const conflicts = service.getConflictsForAction(action.id);
-                listGroup.add(
-                    createActionRow(action, conflicts, {
+                if (sameStructure) {
+                    for (let i = 0; i < actions.length; i++) {
+                        const action = actions[i];
+                        const conflicts = service.getConflictsForAction(action.id);
+                        renderedRows[i].update(action, conflicts);
+                    }
+                    return;
+                }
+
+                for (const rowController of renderedRows)
+                    listGroup.remove(rowController.widget);
+                renderedRows = [];
+
+                for (const action of actions) {
+                    const conflicts = service.getConflictsForAction(action.id);
+                    const controller = createActionRowController(action, conflicts, {
                         expanded: expandedActionIds.has(action.id),
                         callbacks: rowCallbacks,
-                    })
-                );
-            }
+                    });
+                    listGroup.add(controller.widget);
+                    renderedRows.push(controller);
+                }
+            };
 
-            page.add(listGroup);
+            if (preserveScroll)
+                scrollPreserver.preserveDuring(doUpdate, listGroup);
+            else
+                doUpdate();
         };
 
         const refresh = (snapshot: KeybindingSnapshot): void => {
-            suppressFilterSignals = true;
-            categories = this._buildCategories(snapshot);
-            const nextIndex = Math.max(
-                0,
-                categories.findIndex(c => c.id === selectedCategoryId)
-            );
-            categoryRow.set_model(Gtk.StringList.new(categories.map(c => c.title)));
-            categoryRow.set_selected(nextIndex);
-            suppressFilterSignals = false;
-            renderList();
+            scrollPreserver.preserveDuring(() => {
+                const nextCategories = this._buildCategories(snapshot);
+                const categoriesChanged =
+                    nextCategories.length !== categories.length ||
+                    nextCategories.some(
+                        (cat, idx) =>
+                            cat.id !== categories[idx].id ||
+                            cat.title !== categories[idx].title
+                    );
+
+                categories = nextCategories;
+
+                if (categoriesChanged) {
+                    suppressFilterSignals = true;
+                    const nextIndex = Math.max(
+                        0,
+                        categories.findIndex(c => c.id === selectedCategoryId)
+                    );
+                    categoryRow.set_model(
+                        Gtk.StringList.new(categories.map(c => c.title))
+                    );
+                    categoryRow.set_selected(nextIndex);
+                    suppressFilterSignals = false;
+                }
+
+                renderList(false);
+            }, listGroup);
         };
 
         const focusAction = (action: ActionRecord): void => {
@@ -381,24 +432,30 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             searchRow.set_text(action.path ? action.title : action.key);
             expandedActionIds.add(action.id);
             suppressFilterSignals = false;
-            renderList();
+            renderList(false);
         };
 
         categoryRow.connect('notify::selected', () => {
             if (suppressFilterSignals)
                 return;
-            renderList();
+            renderList(false);
         });
         searchRow.connect('changed', () => {
             if (suppressFilterSignals)
                 return;
-            renderList();
+            renderList(false);
         });
 
-        renderList();
+        renderList(false);
         window.add(page);
 
-        return {page, refresh, renderList, focusAction};
+        return {
+            page,
+            refresh,
+            renderList,
+            focusAction,
+            dispose: () => scrollPreserver.dispose(),
+        };
     }
 
     private _updateOverviewStats(

@@ -22,6 +22,13 @@ export interface ActionRowOptions {
     callbacks?: ActionRowCallbacks;
 }
 
+export interface ActionRowController {
+    readonly widget: any;
+    readonly actionId: string;
+    readonly isExpander: boolean;
+    update(action: ActionRecord, conflicts: readonly ActionConflict[]): void;
+}
+
 function escapeMarkup(text: string): string {
     return GLib.markup_escape_text(text ?? '', -1);
 }
@@ -32,6 +39,46 @@ function capabilityBadgeText(capability: Capability): string | null {
     if (capability === CAPABILITIES.STATIC_READONLY)
         return 'Static hardware binding';
     return null;
+}
+
+function buildSubtitle(
+    action: ActionRecord,
+    conflicts: readonly ActionConflict[]
+): string {
+    const subtitleParts = [`${action.schemaId} · ${action.key}`];
+
+    const capText = capabilityBadgeText(action.capability);
+    if (capText)
+        subtitleParts.push(capText);
+
+    if (conflicts.length > 0) {
+        const names = conflicts
+            .flatMap(c => c.conflictingActions.map(a => a.title))
+            .slice(0, 2);
+        subtitleParts.push(`Conflict with ${names.join(', ')}`);
+    }
+
+    return subtitleParts.join(' — ');
+}
+
+function buildRenderSignature(
+    action: ActionRecord,
+    conflicts: readonly ActionConflict[]
+): string {
+    const conflictKey = conflicts
+        .map(
+            c =>
+                `${c.normalized}:${c.conflictingActions.map(a => `${a.id}:${a.title}`).join(',')}`
+        )
+        .join('|');
+    return JSON.stringify([
+        action.title,
+        action.description,
+        action.capability,
+        action.isModified,
+        action.bindings,
+        conflictKey,
+    ]);
 }
 
 function createConflictIcon(conflicts: readonly ActionConflict[]): any {
@@ -48,19 +95,21 @@ function createConflictIcon(conflicts: readonly ActionConflict[]): any {
 }
 
 /**
- * Build a compact header suffix bounded to at most one ShortcutLabel plus a
+ * Populate a compact header suffix bounded to at most one ShortcutLabel plus a
  * "+N" overflow badge so multi-binding rows never squeeze titles or stretch
  * the preferences window horizontally.
  */
-function createHeaderSuffix(
+function populateHeaderSuffix(
+    suffixBox: any,
     action: ActionRecord,
     conflicts: readonly ActionConflict[]
-): any {
-    const suffixBox = new Gtk.Box({
-        orientation: Gtk.Orientation.HORIZONTAL,
-        spacing: 6,
-        valign: Gtk.Align.CENTER,
-    });
+): void {
+    let child = suffixBox.get_first_child();
+    while (child) {
+        const next = child.get_next_sibling();
+        suffixBox.remove(child);
+        child = next;
+    }
 
     if (conflicts.length > 0)
         suffixBox.append(createConflictIcon(conflicts));
@@ -93,8 +142,6 @@ function createHeaderSuffix(
             suffixBox.append(moreLabel);
         }
     }
-
-    return suffixBox;
 }
 
 function createBindingChildRow(
@@ -141,9 +188,9 @@ function createBindingChildRow(
 }
 
 function createControlsChildRow(
-    action: ActionRecord,
+    getAction: () => ActionRecord,
     callbacks?: ActionRowCallbacks
-): any {
+): {row: any; addButton: any; resetButton: any; sync: (action: ActionRecord) => void} {
     const controlsRow = new Adw.ActionRow({
         activatable: false,
     });
@@ -162,111 +209,190 @@ function createControlsChildRow(
     });
     addButton.add_css_class('suggested-action');
     addButton.connect('clicked', () => {
-        callbacks?.onAdd?.(action);
+        callbacks?.onAdd?.(getAction());
     });
     buttonBox.append(addButton);
 
     const resetButton = new Gtk.Button({
         label: 'Reset to Default',
         valign: Gtk.Align.CENTER,
-        sensitive: action.isModified,
-        tooltip_text: action.isModified
-            ? 'Restore this action to its GSettings schema default'
-            : 'Already using the GSettings schema default',
     });
     resetButton.connect('clicked', () => {
-        callbacks?.onReset?.(action);
+        callbacks?.onReset?.(getAction());
     });
     buttonBox.append(resetButton);
 
+    const sync = (action: ActionRecord): void => {
+        if (!action.isModified && typeof resetButton.has_focus === 'function' && resetButton.has_focus())
+            addButton.grab_focus();
+        resetButton.set_sensitive(action.isModified);
+        resetButton.set_tooltip_text(
+            action.isModified
+                ? 'Restore this action to its GSettings schema default'
+                : 'Already using the GSettings schema default'
+        );
+    };
+
+    sync(getAction());
     controlsRow.add_prefix(buttonBox);
-    return controlsRow;
+    return {row: controlsRow, addButton, resetButton, sync};
+}
+
+export function shouldUseExpander(action: ActionRecord): boolean {
+    return action.capability === CAPABILITIES.MULTI || action.bindings.length > 1;
 }
 
 /**
- * Create an Adw.ExpanderRow (for editable multi-binding actions or read-only
- * actions with 2+ bindings) or a compact Adw.ActionRow (for read-only single
- * actions) without ever causing horizontal overflow.
+ * Create an updatable controller wrapping an Adw.ExpanderRow or Adw.ActionRow
+ * so shortcut edits can refresh a single row in place without rebuilding the
+ * entire list or losing scroll position.
+ */
+export function createActionRowController(
+    initialAction: ActionRecord,
+    initialConflicts: readonly ActionConflict[] = [],
+    options: ActionRowOptions = {}
+): ActionRowController {
+    const isEditable = initialAction.capability === CAPABILITIES.MULTI;
+    const isExpander = shouldUseExpander(initialAction);
+
+    const suffixBox = new Gtk.Box({
+        orientation: Gtk.Orientation.HORIZONTAL,
+        spacing: 6,
+        valign: Gtk.Align.CENTER,
+    });
+    populateHeaderSuffix(suffixBox, initialAction, initialConflicts);
+
+    let lastSignature = buildRenderSignature(initialAction, initialConflicts);
+
+    if (!isExpander) {
+        const row = new Adw.ActionRow({
+            title: escapeMarkup(initialAction.title),
+            subtitle: escapeMarkup(buildSubtitle(initialAction, initialConflicts)),
+            title_lines: 2,
+            subtitle_lines: 2,
+            activatable: false,
+        });
+
+        if (initialAction.description)
+            row.set_tooltip_text(initialAction.description);
+
+        row.add_suffix(suffixBox);
+
+        return {
+            widget: row,
+            actionId: initialAction.id,
+            isExpander: false,
+            update(nextAction: ActionRecord, nextConflicts: readonly ActionConflict[]): void {
+                const nextSignature = buildRenderSignature(nextAction, nextConflicts);
+                if (nextSignature === lastSignature)
+                    return;
+                lastSignature = nextSignature;
+
+                row.set_title(escapeMarkup(nextAction.title));
+                row.set_subtitle(escapeMarkup(buildSubtitle(nextAction, nextConflicts)));
+                row.set_tooltip_text(nextAction.description || null);
+                populateHeaderSuffix(suffixBox, nextAction, nextConflicts);
+            },
+        };
+    }
+
+    const expander = new Adw.ExpanderRow({
+        title: escapeMarkup(initialAction.title),
+        subtitle: escapeMarkup(buildSubtitle(initialAction, initialConflicts)),
+        title_lines: 2,
+        subtitle_lines: 2,
+        expanded: Boolean(options.expanded),
+    });
+
+    if (initialAction.description)
+        expander.set_tooltip_text(initialAction.description);
+
+    expander.add_suffix(suffixBox);
+
+    let currentAction = initialAction;
+    const controls = isEditable
+        ? createControlsChildRow(() => currentAction, options.callbacks)
+        : null;
+    if (controls)
+        expander.add_row(controls.row);
+
+    const bindingRows: any[] = [];
+
+    const populateBindingRows = (
+        action: ActionRecord,
+        conflicts: readonly ActionConflict[]
+    ): void => {
+        for (const child of bindingRows)
+            expander.remove(child);
+        bindingRows.length = 0;
+
+        const conflictByNormalized = new Map<string, ActionConflict>();
+        for (const conflict of conflicts)
+            conflictByNormalized.set(conflict.normalized, conflict);
+
+        if (action.bindings.length === 0) {
+            const emptyRow = new Adw.ActionRow({
+                title: 'No shortcuts assigned',
+                activatable: false,
+            });
+            emptyRow.add_css_class('dim-label');
+            expander.add_row(emptyRow);
+            bindingRows.push(emptyRow);
+        } else {
+            for (const accel of action.bindings) {
+                const conflict = conflictByNormalized.get(normalizeAccelerator(accel));
+                const childRow = createBindingChildRow(
+                    action,
+                    accel,
+                    conflict,
+                    isEditable,
+                    options.callbacks
+                );
+                expander.add_row(childRow);
+                bindingRows.push(childRow);
+            }
+        }
+    };
+
+    populateBindingRows(initialAction, initialConflicts);
+
+    if (options.callbacks?.onExpandedChange) {
+        expander.connect('notify::expanded', () => {
+            options.callbacks?.onExpandedChange?.(
+                initialAction.id,
+                expander.get_expanded()
+            );
+        });
+    }
+
+    return {
+        widget: expander,
+        actionId: initialAction.id,
+        isExpander: true,
+        update(nextAction: ActionRecord, nextConflicts: readonly ActionConflict[]): void {
+            const nextSignature = buildRenderSignature(nextAction, nextConflicts);
+            if (nextSignature === lastSignature)
+                return;
+            lastSignature = nextSignature;
+            currentAction = nextAction;
+
+            expander.set_title(escapeMarkup(nextAction.title));
+            expander.set_subtitle(escapeMarkup(buildSubtitle(nextAction, nextConflicts)));
+            expander.set_tooltip_text(nextAction.description || null);
+            populateHeaderSuffix(suffixBox, nextAction, nextConflicts);
+            controls?.sync(nextAction);
+            populateBindingRows(nextAction, nextConflicts);
+        },
+    };
+}
+
+/**
+ * Create an Adw.ExpanderRow or compact Adw.ActionRow widget.
  */
 export function createActionRow(
     action: ActionRecord,
     conflicts: readonly ActionConflict[] = [],
     options: ActionRowOptions = {}
 ): any {
-    const subtitleParts = [`${action.schemaId} · ${action.key}`];
-
-    const capText = capabilityBadgeText(action.capability);
-    if (capText)
-        subtitleParts.push(capText);
-
-    if (conflicts.length > 0) {
-        const names = conflicts
-            .flatMap(c => c.conflictingActions.map(a => a.title))
-            .slice(0, 2);
-        subtitleParts.push(`Conflict with ${names.join(', ')}`);
-    }
-
-    const isEditable = action.capability === CAPABILITIES.MULTI;
-    const useExpander = isEditable || action.bindings.length > 1;
-    const headerSuffix = createHeaderSuffix(action, conflicts);
-
-    if (!useExpander) {
-        const row = new Adw.ActionRow({
-            title: escapeMarkup(action.title),
-            subtitle: escapeMarkup(subtitleParts.join(' — ')),
-            title_lines: 2,
-            subtitle_lines: 2,
-            activatable: false,
-        });
-
-        if (action.description)
-            row.set_tooltip_text(action.description);
-
-        row.add_suffix(headerSuffix);
-        return row;
-    }
-
-    const expander = new Adw.ExpanderRow({
-        title: escapeMarkup(action.title),
-        subtitle: escapeMarkup(subtitleParts.join(' — ')),
-        title_lines: 2,
-        subtitle_lines: 2,
-        expanded: Boolean(options.expanded),
-    });
-
-    if (action.description)
-        expander.set_tooltip_text(action.description);
-
-    expander.add_suffix(headerSuffix);
-
-    const conflictByNormalized = new Map<string, ActionConflict>();
-    for (const conflict of conflicts)
-        conflictByNormalized.set(conflict.normalized, conflict);
-
-    if (action.bindings.length === 0) {
-        const emptyRow = new Adw.ActionRow({
-            title: 'No shortcuts assigned',
-            activatable: false,
-        });
-        emptyRow.add_css_class('dim-label');
-        expander.add_row(emptyRow);
-    } else {
-        for (const accel of action.bindings) {
-            const conflict = conflictByNormalized.get(normalizeAccelerator(accel));
-            expander.add_row(
-                createBindingChildRow(action, accel, conflict, isEditable, options.callbacks)
-            );
-        }
-    }
-
-    if (isEditable)
-        expander.add_row(createControlsChildRow(action, options.callbacks));
-
-    if (options.callbacks?.onExpandedChange) {
-        expander.connect('notify::expanded', () => {
-            options.callbacks?.onExpandedChange?.(action.id, expander.get_expanded());
-        });
-    }
-
-    return expander;
+    return createActionRowController(action, conflicts, options).widget;
 }

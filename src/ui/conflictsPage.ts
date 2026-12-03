@@ -8,6 +8,7 @@ import {
     type ActionRecord,
 } from '../core/keybindingModel.js';
 import type {KeybindingSnapshot} from '../core/keybindingService.js';
+import {createScrollPreserver} from './scrollPreserver.js';
 
 export interface ConflictsPageCallbacks {
     onNavigateToAction: (action: ActionRecord) => void;
@@ -17,6 +18,7 @@ export interface ConflictsPageCallbacks {
 export interface ConflictsPageController {
     readonly page: any;
     refresh(snapshot: KeybindingSnapshot): void;
+    dispose(): void;
 }
 
 function escapeMarkup(text: string): string {
@@ -44,6 +46,7 @@ function capabilityNote(action: ActionRecord): string | null {
  * normalized accelerator with one-click navigation and quick removal.
  */
 export function createConflictsPage(
+    window: any,
     initialSnapshot: KeybindingSnapshot,
     callbacks: ConflictsPageCallbacks
 ): ConflictsPageController {
@@ -52,6 +55,7 @@ export function createConflictsPage(
         icon_name: 'dialog-warning-symbolic',
     });
 
+    const scrollPreserver = createScrollPreserver(page, window);
     const activeGroups: any[] = [];
 
     const clearGroups = (): void => {
@@ -163,6 +167,13 @@ export function createConflictsPage(
 
     return {
         page,
-        refresh: render,
+        refresh(snapshot: KeybindingSnapshot): void {
+            scrollPreserver.preserveDuring(() => {
+                render(snapshot);
+            }, page);
+        },
+        dispose(): void {
+            scrollPreserver.dispose();
+        },
     };
 }
