@@ -39,25 +39,32 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
         const settings = this.getSettings();
         const service = new KeybindingService(new GSettingsBackend());
-        let currentSnapshot = service.loadAll();
+        const initialSnapshot = service.loadAll();
 
-        const shortcutsController = this._buildShortcutsPage(
+        let overviewStatLabels: OverviewStatLabels | null = null;
+        let shortcutsController: {
+            refresh: (snapshot: KeybindingSnapshot) => void;
+            renderList: () => void;
+        } | null = null;
+
+        const applySnapshot = (snapshot: KeybindingSnapshot): void => {
+            shortcutsController?.refresh(snapshot);
+            if (overviewStatLabels)
+                this._updateOverviewStats(overviewStatLabels, snapshot);
+        };
+
+        shortcutsController = this._buildShortcutsPage(
             window,
             settings,
             service,
-            currentSnapshot
+            initialSnapshot,
+            applySnapshot
         );
-        const overviewStatLabels = this._buildOverviewPage(
+        overviewStatLabels = this._buildOverviewPage(
             window,
             settings,
-            currentSnapshot
+            initialSnapshot
         );
-
-        const applySnapshot = (snapshot: KeybindingSnapshot): void => {
-            currentSnapshot = snapshot;
-            shortcutsController.refresh(snapshot);
-            this._updateOverviewStats(overviewStatLabels, snapshot);
-        };
 
         let refreshTimerId: number | null = null;
         const scheduleRefresh = (): void => {
@@ -110,14 +117,15 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
     private _showToast(window: any, title: string): void {
         if (typeof window.add_toast === 'function')
-            window.add_toast(new Adw.Toast({title, timeout: 3}));
+            window.add_toast(new Adw.Toast({title, timeout: 3, use_markup: false}));
     }
 
     private _buildShortcutsPage(
         window: any,
         settings: any,
         service: KeybindingService,
-        initialSnapshot: KeybindingSnapshot
+        initialSnapshot: KeybindingSnapshot,
+        onSnapshotUpdated: (snapshot: KeybindingSnapshot) => void
     ): {refresh: (snapshot: KeybindingSnapshot) => void; renderList: () => void} {
         const page = new Adw.PreferencesPage({
             title: _('Shortcuts'),
@@ -160,7 +168,7 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             }
             if (successMessage)
                 this._showToast(window, successMessage);
-            refresh(result.snapshot);
+            onSnapshotUpdated(result.snapshot);
         };
 
         const rowCallbacks: ActionRowCallbacks = {

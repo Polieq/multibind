@@ -106,6 +106,7 @@ function createBindingChildRow(
 ): any {
     const childRow = new Adw.ActionRow({
         activatable: false,
+        subtitle_lines: 2,
     });
 
     const shortcutLabel = new Adw.ShortcutLabel({

@@ -10,8 +10,13 @@ export interface ShortcutCaptureOptions {
     onCapture: (accelerator: string) => void;
 }
 
+let captureDialogOpen = false;
+
 function isAllowedUnmodifiedKey(keyval: number, accelName: string): boolean {
     if (keyval >= Gdk.KEY_F1 && keyval <= Gdk.KEY_F35)
+        return true;
+    // X11 XF86 hardware/media keysym range (GTK4 accelerator_name strips the "XF86" prefix)
+    if (keyval >= 0x10080000 && keyval <= 0x1008ffff)
         return true;
     if (accelName.startsWith('XF86'))
         return true;
@@ -33,10 +38,13 @@ export function openShortcutCaptureDialog({
     action,
     onCapture,
 }: ShortcutCaptureOptions): void {
+    if (captureDialogOpen)
+        return;
+    captureDialogOpen = true;
+
     const dialog = new Adw.Dialog({
         title: 'Add Shortcut',
         content_width: 420,
-        follows_content_size: true,
         can_close: true,
     });
 
@@ -159,24 +167,26 @@ export function openShortcutCaptureDialog({
                 return false;
 
             const mask = state & Gtk.accelerator_get_default_mod_mask();
+            const effectiveKeyval =
+                keyval === Gdk.KEY_ISO_Left_Tab ? Gdk.KEY_Tab : keyval;
 
-            if (keyval === Gdk.KEY_Escape && mask === 0) {
+            if (effectiveKeyval === Gdk.KEY_Escape && mask === 0) {
                 dialog.close();
                 return true;
             }
 
-            if (!Gtk.accelerator_valid(keyval, mask)) {
+            if (!Gtk.accelerator_valid(effectiveKeyval, mask)) {
                 showStatus('That key combination cannot be used as a GNOME shortcut.');
                 return true;
             }
 
-            const accel: string = Gtk.accelerator_name(keyval, mask);
+            const accel: string = Gtk.accelerator_name(effectiveKeyval, mask);
             if (!accel) {
                 showStatus('Unable to recognize that key combination.');
                 return true;
             }
 
-            if (mask === 0 && !isAllowedUnmodifiedKey(keyval, accel)) {
+            if (mask === 0 && !isAllowedUnmodifiedKey(effectiveKeyval, accel)) {
                 showStatus('Include a modifier key (Ctrl, Alt, Super, or Shift).');
                 return true;
             }
@@ -206,6 +216,7 @@ export function openShortcutCaptureDialog({
     });
     dialog.connect('closed', () => {
         restoreShortcuts();
+        captureDialogOpen = false;
     });
 
     dialog.present(window);
