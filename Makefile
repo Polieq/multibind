@@ -5,7 +5,7 @@
 # ==============================================================================
 
 EXT_NAME = multibind
-UUID = $(EXT_NAME)@multibind.github.io
+UUID = $(EXT_NAME)@polieq
 SCHEMA_FILE = schemas/org.gnome.shell.extensions.$(EXT_NAME).gschema.xml
 BUNDLE = $(UUID).shell-extension.zip
 POT_FILE = ./po/$(EXT_NAME).pot

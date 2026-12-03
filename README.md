@@ -37,7 +37,7 @@ The repository provides the GNOME Shell extension foundation, read-only discover
 # Install the TypeScript compiler devDependency
 npm install
 
-# Compile TypeScript -> dist/ and pack multibind@multibind.github.io.shell-extension.zip
+# Compile TypeScript -> dist/ and pack multibind@polieq.shell-extension.zip
 make build
 
 # Run TypeScript typecheck and validate the extension's GSettings schema
