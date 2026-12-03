@@ -1,6 +1,6 @@
 import {detectConflicts, type ActionConflict, type ConflictReport} from './conflictDetector.js';
 import type {KeybindingBackend} from './gsettingsBackend.js';
-import {CAPABILITIES, type ActionRecord} from './keybindingModel.js';
+import {CAPABILITIES, normalizeAccelerator, type ActionRecord} from './keybindingModel.js';
 import {SCHEMA_CATALOG, type SchemaCatalogEntry} from './schemaCatalog.js';
 
 export interface DiscoveredGroup {
@@ -34,6 +34,21 @@ export interface FilterOptions {
     groupId?: string;
     query?: string;
     includeStatic?: boolean;
+}
+
+export type MutationFailureReason =
+    | 'not-found'
+    | 'not-writable'
+    | 'invalid-accelerator'
+    | 'duplicate'
+    | 'binding-not-found'
+    | 'backend-error';
+
+export interface MutationResult {
+    readonly ok: boolean;
+    readonly snapshot: KeybindingSnapshot;
+    readonly error: string | null;
+    readonly reason?: MutationFailureReason;
 }
 
 /**
@@ -98,8 +113,141 @@ export class KeybindingService {
         return this._actions;
     }
 
+    getActionById(actionId: string): ActionRecord | undefined {
+        return this._actions.find(a => a.id === actionId);
+    }
+
     getConflictsForAction(actionId: string): readonly ActionConflict[] {
         return this._conflicts.byActionId.get(actionId) ?? [];
+    }
+
+    private _fail(reason: MutationFailureReason, error: string): MutationResult {
+        return {
+            ok: false,
+            snapshot: this.getSnapshot(),
+            error,
+            reason,
+        };
+    }
+
+    private _resolveWritableAction(
+        actionId: string
+    ): {action: ActionRecord} | {failure: MutationResult} {
+        const action = this.getActionById(actionId);
+        if (!action)
+            return {failure: this._fail('not-found', `Action not found: ${actionId}`)};
+
+        if (action.capability !== CAPABILITIES.MULTI || action.valueType !== 'as') {
+            return {
+                failure: this._fail(
+                    'not-writable',
+                    `Action "${action.title}" does not support multi-binding edits`
+                ),
+            };
+        }
+
+        return {action};
+    }
+
+    addBinding(actionId: string, accelerator: string): MutationResult {
+        const resolved = this._resolveWritableAction(actionId);
+        if ('failure' in resolved)
+            return resolved.failure;
+
+        const {action} = resolved;
+        const trimmed = typeof accelerator === 'string' ? accelerator.trim() : '';
+        const normalized = normalizeAccelerator(trimmed);
+        if (!normalized) {
+            return this._fail(
+                'invalid-accelerator',
+                'Shortcut cannot be empty or disabled'
+            );
+        }
+
+        const alreadyBound = action.bindings.some(
+            existing => normalizeAccelerator(existing) === normalized
+        );
+        if (alreadyBound) {
+            return this._fail(
+                'duplicate',
+                `Shortcut "${trimmed}" is already assigned to "${action.title}"`
+            );
+        }
+
+        try {
+            this._backend.writeBindings(action, [...action.bindings, trimmed]);
+            const snapshot = this.loadAll();
+            return {ok: true, snapshot, error: null};
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            return this._fail('backend-error', message);
+        }
+    }
+
+    removeBinding(actionId: string, accelerator: string): MutationResult {
+        const resolved = this._resolveWritableAction(actionId);
+        if ('failure' in resolved)
+            return resolved.failure;
+
+        const {action} = resolved;
+        const normalized = normalizeAccelerator(accelerator);
+        if (!normalized) {
+            return this._fail(
+                'invalid-accelerator',
+                'Shortcut to remove is invalid'
+            );
+        }
+
+        const nextBindings = action.bindings.filter(
+            existing => normalizeAccelerator(existing) !== normalized
+        );
+        if (nextBindings.length === action.bindings.length) {
+            return this._fail(
+                'binding-not-found',
+                `Shortcut "${accelerator}" is not assigned to "${action.title}"`
+            );
+        }
+
+        try {
+            this._backend.writeBindings(action, nextBindings);
+            const snapshot = this.loadAll();
+            return {ok: true, snapshot, error: null};
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            return this._fail('backend-error', message);
+        }
+    }
+
+    resetAction(actionId: string): MutationResult {
+        const resolved = this._resolveWritableAction(actionId);
+        if ('failure' in resolved)
+            return resolved.failure;
+
+        const {action} = resolved;
+        try {
+            this._backend.resetKey(action);
+            const snapshot = this.loadAll();
+            return {ok: true, snapshot, error: null};
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            return this._fail('backend-error', message);
+        }
+    }
+
+    watch(onChange: (snapshot: KeybindingSnapshot) => void): () => void {
+        let disposed = false;
+        const disposeBackend = this._backend.watchCatalog(this._catalog, () => {
+            if (disposed)
+                return;
+            onChange(this.loadAll());
+        });
+
+        return () => {
+            if (disposed)
+                return;
+            disposed = true;
+            disposeBackend();
+        };
     }
 
     getStats(): DiscoveryStats {

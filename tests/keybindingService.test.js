@@ -6,6 +6,9 @@ import {TestSuite, assert, assertEqual} from './testHarness.js';
 class MockBackend {
     constructor(entriesByGroup) {
         this._entriesByGroup = entriesByGroup;
+        this._listeners = new Set();
+        this.writeCalls = 0;
+        this.resetCalls = 0;
     }
 
     readCatalogEntry(entry) {
@@ -14,6 +17,48 @@ class MockBackend {
             actions: [],
             error: `Missing schema: ${entry.schemaId}`,
         };
+    }
+
+    writeBindings(action, bindings) {
+        this.writeCalls++;
+        const group = this._entriesByGroup[action.groupId];
+        if (!group)
+            throw new Error(`Missing group ${action.groupId}`);
+        group.actions = group.actions.map(item =>
+            item.id === action.id
+                ? createActionRecord({
+                    ...item,
+                    bindings: [...bindings],
+                })
+                : item
+        );
+    }
+
+    resetKey(action) {
+        this.resetCalls++;
+        const group = this._entriesByGroup[action.groupId];
+        if (!group)
+            throw new Error(`Missing group ${action.groupId}`);
+        group.actions = group.actions.map(item =>
+            item.id === action.id
+                ? createActionRecord({
+                    ...item,
+                    bindings: [...item.defaultBindings],
+                })
+                : item
+        );
+    }
+
+    watchCatalog(_catalog, onChange) {
+        this._listeners.add(onChange);
+        return () => {
+            this._listeners.delete(onChange);
+        };
+    }
+
+    triggerChange() {
+        for (const listener of [...this._listeners])
+            listener();
     }
 }
 
@@ -139,6 +184,141 @@ export function buildKeybindingServiceSuite() {
         const dispose = backend.watchCatalog([], () => {});
         assertEqual(typeof dispose, 'function', 'expected watchCatalog to return a dispose function');
         dispose();
+    });
+
+    suite.test('adds, removes, and resets multi bindings safely while guarding invalid mutations', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'Window Management', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: 'custom'},
+            {groupId: 'media', title: 'Media', description: 'Media', schemaId: 'media'},
+        ];
+
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'Window Management',
+            key: 'close',
+            title: 'Close window',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+
+        const customSingle = createActionRecord({
+            schemaId: 'custom',
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: '/custom/0/',
+            title: 'Terminal',
+            bindings: ['<Super>t'],
+            defaultBindings: [],
+            capability: CAPABILITIES.SINGLE,
+            valueType: 's',
+        });
+
+        const staticKey = createActionRecord({
+            schemaId: 'media',
+            groupId: 'media',
+            groupTitle: 'Media',
+            key: 'volume-up-static',
+            title: 'Volume Up',
+            bindings: ['XF86AudioRaiseVolume'],
+            defaultBindings: ['XF86AudioRaiseVolume'],
+            capability: CAPABILITIES.STATIC_READONLY,
+            valueType: 'as',
+        });
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose], error: null},
+            custom: {available: true, actions: [customSingle], error: null},
+            media: {available: true, actions: [staticKey], error: null},
+        });
+
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        // Add alternative binding without overwriting existing
+        const added = service.addBinding(wmClose.id, '<Control>q');
+        assertEqual(added.ok, true);
+        assertEqual(service.getActionById(wmClose.id).bindings.length, 2);
+        assertEqual(service.getActionById(wmClose.id).bindings[0], '<Alt>F4');
+        assertEqual(service.getActionById(wmClose.id).bindings[1], '<Control>q');
+        assertEqual(added.snapshot.stats.assignedMultiple, 1);
+
+        // Reject modifier-alias duplicate (<Ctrl>Q === <Control>q)
+        const dup = service.addBinding(wmClose.id, '<Ctrl>Q');
+        assertEqual(dup.ok, false);
+        assertEqual(dup.reason, 'duplicate');
+        assertEqual(backend.writeCalls, 1);
+
+        // Reject invalid / disabled accelerators
+        const emptyRes = service.addBinding(wmClose.id, 'disabled');
+        assertEqual(emptyRes.ok, false);
+        assertEqual(emptyRes.reason, 'invalid-accelerator');
+
+        // Reject non-writable and unknown actions
+        assertEqual(service.addBinding(customSingle.id, '<Super>x').reason, 'not-writable');
+        assertEqual(service.addBinding(staticKey.id, '<Super>x').reason, 'not-writable');
+        assertEqual(service.addBinding('unknown:key', '<Super>x').reason, 'not-found');
+        assertEqual(service.resetAction(customSingle.id).reason, 'not-writable');
+        assertEqual(backend.writeCalls, 1);
+        assertEqual(backend.resetCalls, 0);
+
+        // Remove individual bindings down to empty array []
+        const rem1 = service.removeBinding(wmClose.id, '<Ctrl>q');
+        assertEqual(rem1.ok, true);
+        assertEqual(service.getActionById(wmClose.id).bindings.length, 1);
+
+        const rem2 = service.removeBinding(wmClose.id, '<Alt>F4');
+        assertEqual(rem2.ok, true);
+        assertEqual(service.getActionById(wmClose.id).bindings.length, 0);
+        assertEqual(service.getActionById(wmClose.id).isModified, true);
+
+        // Reset back to schema default
+        const resetRes = service.resetAction(wmClose.id);
+        assertEqual(resetRes.ok, true);
+        assertEqual(service.getActionById(wmClose.id).bindings.length, 1);
+        assertEqual(service.getActionById(wmClose.id).bindings[0], '<Alt>F4');
+        assertEqual(service.getActionById(wmClose.id).isModified, false);
+    });
+
+    suite.test('watch reloads snapshot on backend change and stops after dispose', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'Window Management', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+        ];
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'Window Management',
+            key: 'close',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        let notifications = 0;
+        let lastCount = 0;
+        const dispose = service.watch(snapshot => {
+            notifications++;
+            lastCount = snapshot.actions[0].bindings.length;
+        });
+
+        backend.writeBindings(wmClose, ['<Alt>F4', '<Super>q']);
+        backend.triggerChange();
+        assertEqual(notifications, 1);
+        assertEqual(lastCount, 2);
+
+        dispose();
+        backend.triggerChange();
+        assertEqual(notifications, 1, 'watch callback must not fire after dispose');
     });
 
     return suite;
