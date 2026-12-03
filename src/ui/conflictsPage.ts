@@ -98,8 +98,8 @@ export function createConflictsPage(
                     : normalizedAccel;
 
             const conflictGroup = new Adw.PreferencesGroup({
-                title: `${actions.length} actions share this shortcut`,
-                description: displayAccel,
+                title: escapeMarkup(`${actions.length} actions share this shortcut`),
+                description: escapeMarkup(displayAccel),
             });
 
             const headerShortcut = new Adw.ShortcutLabel({

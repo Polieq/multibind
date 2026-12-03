@@ -45,11 +45,16 @@ interface ShortcutsPageController {
     focusAction(action: ActionRecord): void;
 }
 
+function escapeMarkup(text: string): string {
+    return GLib.markup_escape_text(text ?? '', -1);
+}
+
 function isDialogDismissed(err: any): boolean {
     return Boolean(
         err &&
             typeof err.matches === 'function' &&
-            err.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED)
+            (err.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED) ||
+                err.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
     );
 }
 
@@ -83,6 +88,8 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         const initialSnapshot = service.loadAll();
 
         let windowClosed = false;
+        const ioCancellable = new Gio.Cancellable();
+        let backupOperationActive = false;
         let overviewStatLabels: OverviewStatLabels | null = null;
         let shortcutsController: ShortcutsPageController | null = null;
         let conflictsController: ConflictsPageController | null = null;
@@ -147,6 +154,11 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             service,
             initialSnapshot,
             () => windowClosed,
+            ioCancellable,
+            () => backupOperationActive,
+            (active: boolean) => {
+                backupOperationActive = active;
+            },
             applySnapshot
         );
 
@@ -179,6 +191,7 @@ export default class MultiBindPreferences extends ExtensionPreferences {
 
         window.connect('close-request', () => {
             windowClosed = true;
+            ioCancellable.cancel();
             settings.disconnect(staticSignalId);
             disposeWatch();
             if (refreshTimerId !== null) {
@@ -327,11 +340,12 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             });
 
             listGroup = new Adw.PreferencesGroup({
-                title: selected.title,
-                description:
+                title: escapeMarkup(selected.title),
+                description: escapeMarkup(
                     actions.length === 0
                         ? _('No matching shortcuts.')
-                        : `${actions.length} discovered actions`,
+                        : `${actions.length} discovered actions`
+                ),
             });
 
             for (const action of actions) {
@@ -404,8 +418,15 @@ export default class MultiBindPreferences extends ExtensionPreferences {
     private _startExportBackup(
         window: any,
         service: KeybindingService,
-        isClosed: () => boolean
+        isClosed: () => boolean,
+        cancellable: any,
+        isBusy: () => boolean,
+        setBusy: (active: boolean) => void
     ): void {
+        if (isBusy())
+            return;
+        setBusy(true);
+
         const {filters, defaultFilter} = createJsonFileFilters();
         const fileDialog = new Gtk.FileDialog({
             title: _('Export Shortcuts Backup'),
@@ -414,11 +435,12 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             default_filter: defaultFilter,
         });
 
-        fileDialog.save(window, null, (_dlg: any, res: any) => {
+        fileDialog.save(window, cancellable, (_dlg: any, res: any) => {
             let file: any;
             try {
                 file = fileDialog.save_finish(res);
             } catch (err) {
+                setBusy(false);
                 if (!isDialogDismissed(err) && !isClosed()) {
                     const msg = err instanceof Error ? err.message : String(err);
                     this._showToast(window, `Export failed: ${msg}`);
@@ -426,8 +448,10 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                 return;
             }
 
-            if (!file || isClosed())
+            if (!file || isClosed()) {
+                setBusy(false);
                 return;
+            }
 
             const jsonText = serializeBackup(service.getSnapshot());
             const bytes = new GLib.Bytes(new TextEncoder().encode(jsonText));
@@ -437,8 +461,9 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                 null,
                 false,
                 Gio.FileCreateFlags.REPLACE_DESTINATION,
-                null,
+                cancellable,
                 (_f: any, writeRes: any) => {
+                    setBusy(false);
                     if (isClosed())
                         return;
                     try {
@@ -446,8 +471,10 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                         const name = file.get_basename() ?? 'backup.json';
                         this._showToast(window, `Exported shortcuts backup to ${name}`);
                     } catch (err) {
-                        const msg = err instanceof Error ? err.message : String(err);
-                        this._showToast(window, `Failed to write backup: ${msg}`);
+                        if (!isDialogDismissed(err)) {
+                            const msg = err instanceof Error ? err.message : String(err);
+                            this._showToast(window, `Failed to write backup: ${msg}`);
+                        }
                     }
                 }
             );
@@ -458,8 +485,15 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         window: any,
         service: KeybindingService,
         isClosed: () => boolean,
+        cancellable: any,
+        isBusy: () => boolean,
+        setBusy: (active: boolean) => void,
         applySnapshot: (snapshot: KeybindingSnapshot) => void
     ): void {
+        if (isBusy())
+            return;
+        setBusy(true);
+
         const {filters, defaultFilter} = createJsonFileFilters();
         const fileDialog = new Gtk.FileDialog({
             title: _('Import Shortcuts Backup'),
@@ -467,11 +501,12 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             default_filter: defaultFilter,
         });
 
-        fileDialog.open(window, null, (_dlg: any, res: any) => {
+        fileDialog.open(window, cancellable, (_dlg: any, res: any) => {
             let file: any;
             try {
                 file = fileDialog.open_finish(res);
             } catch (err) {
+                setBusy(false);
                 if (!isDialogDismissed(err) && !isClosed()) {
                     const msg = err instanceof Error ? err.message : String(err);
                     this._showToast(window, `Import failed: ${msg}`);
@@ -479,31 +514,40 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                 return;
             }
 
-            if (!file || isClosed())
+            if (!file || isClosed()) {
+                setBusy(false);
                 return;
+            }
 
-            file.load_contents_async(null, (_f: any, loadRes: any) => {
-                if (isClosed())
+            file.load_contents_async(cancellable, (_f: any, loadRes: any) => {
+                if (isClosed()) {
+                    setBusy(false);
                     return;
+                }
 
                 let text: string;
                 try {
                     const [, contents] = file.load_contents_finish(loadRes);
                     text = new TextDecoder('utf-8').decode(contents);
                 } catch (err) {
-                    const msg = err instanceof Error ? err.message : String(err);
-                    this._showToast(window, `Failed to read backup file: ${msg}`);
+                    setBusy(false);
+                    if (!isDialogDismissed(err)) {
+                        const msg = err instanceof Error ? err.message : String(err);
+                        this._showToast(window, `Failed to read backup file: ${msg}`);
+                    }
                     return;
                 }
 
                 const parsed = parseBackup(text);
                 if (!parsed.ok) {
+                    setBusy(false);
                     this._showToast(window, parsed.error);
                     return;
                 }
 
                 const plan = service.planBackupImport(parsed.backup);
                 if (plan.changes.length === 0) {
+                    setBusy(false);
                     this._showToast(
                         window,
                         `Backup matches current shortcuts (${plan.unchanged.length} unchanged, ${plan.skipped.length} skipped)`
@@ -543,6 +587,10 @@ export default class MultiBindPreferences extends ExtensionPreferences {
                     }
                 });
 
+                confirmDialog.connect('closed', () => {
+                    setBusy(false);
+                });
+
                 confirmDialog.present(window);
             });
         });
@@ -554,6 +602,9 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         service: KeybindingService,
         snapshot: KeybindingSnapshot,
         isClosed: () => boolean,
+        cancellable: any,
+        isBusy: () => boolean,
+        setBusy: (active: boolean) => void,
         applySnapshot: (snapshot: KeybindingSnapshot) => void
     ): OverviewStatLabels {
         const page = new Adw.PreferencesPage({
@@ -591,9 +642,11 @@ export default class MultiBindPreferences extends ExtensionPreferences {
         page.add(settingsGroup);
 
         const backupGroup = new Adw.PreferencesGroup({
-            title: _('Backup & Recovery'),
-            description: _(
-                'Export or restore all multi-binding GNOME shortcuts as JSON before making bulk changes.'
+            title: escapeMarkup(_('Backup & Recovery')),
+            description: escapeMarkup(
+                _(
+                    'Export or restore all multi-binding GNOME shortcuts as JSON before making bulk changes.'
+                )
             ),
         });
 
@@ -607,7 +660,14 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             valign: Gtk.Align.CENTER,
         });
         const triggerExport = (): void => {
-            this._startExportBackup(window, service, isClosed);
+            this._startExportBackup(
+                window,
+                service,
+                isClosed,
+                cancellable,
+                isBusy,
+                setBusy
+            );
         };
         exportButton.connect('clicked', triggerExport);
         exportRow.connect('activated', triggerExport);
@@ -624,7 +684,15 @@ export default class MultiBindPreferences extends ExtensionPreferences {
             valign: Gtk.Align.CENTER,
         });
         const triggerImport = (): void => {
-            this._startImportBackup(window, service, isClosed, applySnapshot);
+            this._startImportBackup(
+                window,
+                service,
+                isClosed,
+                cancellable,
+                isBusy,
+                setBusy,
+                applySnapshot
+            );
         };
         importButton.connect('clicked', triggerImport);
         importRow.connect('activated', triggerImport);

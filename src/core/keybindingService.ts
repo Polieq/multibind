@@ -186,7 +186,11 @@ export class KeybindingService {
         if (!action)
             return {failure: this._fail('not-found', `Action not found: ${actionId}`)};
 
-        if (action.capability !== CAPABILITIES.MULTI || action.valueType !== 'as') {
+        if (
+            action.capability !== CAPABILITIES.MULTI ||
+            action.valueType !== 'as' ||
+            action.path !== null
+        ) {
             return {
                 failure: this._fail(
                     'not-writable',
@@ -357,7 +361,11 @@ export class KeybindingService {
                 continue;
             }
 
-            if (action.capability !== CAPABILITIES.MULTI || action.valueType !== 'as') {
+            if (
+            action.capability !== CAPABILITIES.MULTI ||
+            action.valueType !== 'as' ||
+            action.path !== null
+        ) {
                 skipped.push({
                     schemaId: entry.schemaId,
                     key: entry.key,
