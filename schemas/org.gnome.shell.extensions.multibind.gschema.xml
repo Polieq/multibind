@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="multibind">
+  <schema id="org.gnome.shell.extensions.multibind" path="/org/gnome/shell/extensions/multibind/">
+    <key name="show-indicator" type="b">
+      <default>true</default>
+      <summary>Show top bar indicator</summary>
+      <description>Display a quick-access keyboard shortcuts menu in the GNOME top bar.</description>
+    </key>
+    <key name="show-static-bindings" type="b">
+      <default>true</default>
+      <summary>Show static hardware bindings</summary>
+      <description>Include read-only static media key bindings in the shortcut inspector for conflict visibility.</description>
+    </key>
+  </schema>
+</schemalist>

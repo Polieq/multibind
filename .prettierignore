@@ -1,0 +1,6 @@
+dist/
+src/build/
+node_modules/
+*.shell-extension.zip
+po/
+schemas/gschemas.compiled
