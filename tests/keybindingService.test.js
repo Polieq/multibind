@@ -1,7 +1,8 @@
+import {BACKUP_FORMAT, BACKUP_VERSION} from '../dist/core/backupCodec.js';
 import {GSettingsBackend} from '../dist/core/gsettingsBackend.js';
 import {CAPABILITIES, createActionRecord} from '../dist/core/keybindingModel.js';
 import {KeybindingService} from '../dist/core/keybindingService.js';
-import {TestSuite, assert, assertEqual} from './testHarness.js';
+import {TestSuite, assert, assertDeepEqual, assertEqual} from './testHarness.js';
 
 class MockBackend {
     constructor(entriesByGroup) {
@@ -319,6 +320,159 @@ export function buildKeybindingServiceSuite() {
         dispose();
         backend.triggerChange();
         assertEqual(notifications, 1, 'watch callback must not fire after dispose');
+    });
+
+    suite.test('finds conflicts for an accelerator and reassigns only writable multi actions', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'Window Management', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'media', title: 'Media', description: 'Media', schemaId: 'media'},
+        ];
+
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'Window Management',
+            key: 'close',
+            title: 'Close window',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+
+        const wmMin = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'Window Management',
+            key: 'minimize',
+            title: 'Minimize window',
+            bindings: ['<Control>q', '<Super>h'],
+            defaultBindings: ['<Super>h'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+
+        const staticKey = createActionRecord({
+            schemaId: 'media',
+            groupId: 'media',
+            groupTitle: 'Media',
+            key: 'volume-up-static',
+            title: 'Volume Up',
+            bindings: ['<Ctrl>Q'],
+            defaultBindings: ['<Ctrl>Q'],
+            capability: CAPABILITIES.STATIC_READONLY,
+            valueType: 'as',
+        });
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose, wmMin], error: null},
+            media: {available: true, actions: [staticKey], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        // Preview conflicts using modifier alias
+        const conflicts = service.findConflictsForAccelerator('<Ctrl>q', wmClose.id);
+        assertEqual(conflicts.length, 2);
+
+        // Exclude wmMin -> only staticKey remains
+        const excludingMin = service.findConflictsForAccelerator('<Ctrl>q', wmMin.id);
+        assertEqual(excludingMin.length, 1);
+        assertEqual(excludingMin[0].id, staticKey.id);
+
+        // Reassign <Ctrl>q to wmClose: removes from wmMin, adds to wmClose, leaves staticKey untouched
+        const reassigned = service.reassignBinding(wmClose.id, '<Ctrl>q');
+        assertEqual(reassigned.ok, true);
+        assertDeepEqual(service.getActionById(wmMin.id).bindings, ['<Super>h']);
+        assertDeepEqual(service.getActionById(wmClose.id).bindings, ['<Alt>F4', '<Ctrl>q']);
+        assertDeepEqual(service.getActionById(staticKey.id).bindings, ['<Ctrl>Q']);
+        assertEqual(backend.writeCalls, 2);
+
+        // Reject duplicate reassignment on target
+        const dupRes = service.reassignBinding(wmClose.id, '<Control>Q');
+        assertEqual(dupRes.ok, false);
+        assertEqual(dupRes.reason, 'duplicate');
+    });
+
+    suite.test('plans backup imports read-only and applies only changed writable multi actions', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'Window Management', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'media', title: 'Media', description: 'Media', schemaId: 'media'},
+        ];
+
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'Window Management',
+            key: 'close',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+
+        const wmMin = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'Window Management',
+            key: 'minimize',
+            bindings: ['<Control>h'],
+            defaultBindings: ['<Super>h'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+
+        const staticKey = createActionRecord({
+            schemaId: 'media',
+            groupId: 'media',
+            groupTitle: 'Media',
+            key: 'volume-up-static',
+            bindings: ['XF86AudioRaiseVolume'],
+            defaultBindings: ['XF86AudioRaiseVolume'],
+            capability: CAPABILITIES.STATIC_READONLY,
+            valueType: 'as',
+        });
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose, wmMin], error: null},
+            media: {available: true, actions: [staticKey], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        const backup = {
+            format: BACKUP_FORMAT,
+            version: BACKUP_VERSION,
+            exportedAt: '2026-12-04T00:00:00.000Z',
+            entries: [
+                {schemaId: 'org.gnome.desktop.wm.keybindings', key: 'close', bindings: ['<Alt>F4', '<Super>q']},
+                {schemaId: 'org.gnome.desktop.wm.keybindings', key: 'minimize', bindings: ['<Ctrl>H']},
+                {schemaId: 'media', key: 'volume-up-static', bindings: ['<Super>v']},
+                {schemaId: 'org.example.missing', key: 'foo', bindings: ['<Super>z']},
+            ],
+        };
+
+        // Dry-run plan must never mutate backend
+        const plan = service.planBackupImport(backup);
+        assertEqual(backend.writeCalls, 0);
+        assertEqual(plan.changes.length, 1);
+        assertEqual(plan.changes[0].action.id, wmClose.id);
+        assertEqual(plan.unchanged.length, 1);
+        assertEqual(plan.unchanged[0].id, wmMin.id);
+        assertEqual(plan.skipped.length, 2);
+        assertEqual(plan.skipped[0].reason, 'not-writable');
+        assertEqual(plan.skipped[1].reason, 'not-found');
+
+        // Apply import writes only changed writable action
+        const result = service.applyBackupImport(backup);
+        assertEqual(result.ok, true);
+        assertEqual(result.applied, 1);
+        assertEqual(result.unchanged, 1);
+        assertEqual(result.skipped, 2);
+        assertEqual(result.errors.length, 0);
+        assertEqual(backend.writeCalls, 1);
+        assertDeepEqual(service.getActionById(wmClose.id).bindings, ['<Alt>F4', '<Super>q']);
+        assertDeepEqual(service.getActionById(staticKey.id).bindings, ['XF86AudioRaiseVolume']);
     });
 
     return suite;

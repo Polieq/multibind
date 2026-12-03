@@ -1,6 +1,12 @@
+import type {KeybindingBackup} from './backupCodec.js';
 import {detectConflicts, type ActionConflict, type ConflictReport} from './conflictDetector.js';
 import type {KeybindingBackend} from './gsettingsBackend.js';
-import {CAPABILITIES, normalizeAccelerator, type ActionRecord} from './keybindingModel.js';
+import {
+    areBindingsEqual,
+    CAPABILITIES,
+    normalizeAccelerator,
+    type ActionRecord,
+} from './keybindingModel.js';
 import {SCHEMA_CATALOG, type SchemaCatalogEntry} from './schemaCatalog.js';
 
 export interface DiscoveredGroup {
@@ -49,6 +55,32 @@ export interface MutationResult {
     readonly snapshot: KeybindingSnapshot;
     readonly error: string | null;
     readonly reason?: MutationFailureReason;
+}
+
+export interface BackupImportChange {
+    readonly action: ActionRecord;
+    readonly nextBindings: readonly string[];
+}
+
+export interface BackupImportSkip {
+    readonly schemaId: string;
+    readonly key: string;
+    readonly reason: 'not-found' | 'not-writable';
+}
+
+export interface BackupImportPlan {
+    readonly changes: readonly BackupImportChange[];
+    readonly unchanged: readonly ActionRecord[];
+    readonly skipped: readonly BackupImportSkip[];
+}
+
+export interface BackupImportResult {
+    readonly ok: boolean;
+    readonly applied: number;
+    readonly unchanged: number;
+    readonly skipped: number;
+    readonly errors: readonly string[];
+    readonly snapshot: KeybindingSnapshot;
 }
 
 /**
@@ -119,6 +151,23 @@ export class KeybindingService {
 
     getConflictsForAction(actionId: string): readonly ActionConflict[] {
         return this._conflicts.byActionId.get(actionId) ?? [];
+    }
+
+    findConflictsForAccelerator(
+        accelerator: string,
+        excludeActionId?: string
+    ): ActionRecord[] {
+        const normalized = normalizeAccelerator(accelerator);
+        if (!normalized)
+            return [];
+
+        return this._actions.filter(action => {
+            if (excludeActionId && action.id === excludeActionId)
+                return false;
+            return action.bindings.some(
+                binding => normalizeAccelerator(binding) === normalized
+            );
+        });
     }
 
     private _fail(reason: MutationFailureReason, error: string): MutationResult {
@@ -232,6 +281,128 @@ export class KeybindingService {
             const message = err instanceof Error ? err.message : String(err);
             return this._fail('backend-error', message);
         }
+    }
+
+    reassignBinding(targetActionId: string, accelerator: string): MutationResult {
+        const resolved = this._resolveWritableAction(targetActionId);
+        if ('failure' in resolved)
+            return resolved.failure;
+
+        const {action: target} = resolved;
+        const trimmed = typeof accelerator === 'string' ? accelerator.trim() : '';
+        const normalized = normalizeAccelerator(trimmed);
+        if (!normalized) {
+            return this._fail(
+                'invalid-accelerator',
+                'Shortcut cannot be empty or disabled'
+            );
+        }
+
+        const alreadyBound = target.bindings.some(
+            existing => normalizeAccelerator(existing) === normalized
+        );
+        if (alreadyBound) {
+            return this._fail(
+                'duplicate',
+                `Shortcut "${trimmed}" is already assigned to "${target.title}"`
+            );
+        }
+
+        const writableConflicts = this.findConflictsForAccelerator(
+            trimmed,
+            target.id
+        ).filter(
+            conflict =>
+                conflict.capability === CAPABILITIES.MULTI &&
+                conflict.valueType === 'as' &&
+                conflict.path === null
+        );
+
+        try {
+            for (const conflict of writableConflicts) {
+                const remaining = conflict.bindings.filter(
+                    binding => normalizeAccelerator(binding) !== normalized
+                );
+                this._backend.writeBindings(conflict, remaining);
+            }
+            this._backend.writeBindings(target, [...target.bindings, trimmed]);
+            const snapshot = this.loadAll();
+            return {ok: true, snapshot, error: null};
+        } catch (err) {
+            this.loadAll();
+            const message = err instanceof Error ? err.message : String(err);
+            return this._fail('backend-error', message);
+        }
+    }
+
+    planBackupImport(backup: KeybindingBackup): BackupImportPlan {
+        const changes: BackupImportChange[] = [];
+        const unchanged: ActionRecord[] = [];
+        const skipped: BackupImportSkip[] = [];
+
+        const fixedById = new Map<string, ActionRecord>();
+        for (const action of this._actions) {
+            if (action.path === null)
+                fixedById.set(`${action.schemaId}:${action.key}`, action);
+        }
+
+        for (const entry of backup.entries) {
+            const action = fixedById.get(`${entry.schemaId}:${entry.key}`);
+            if (!action) {
+                skipped.push({
+                    schemaId: entry.schemaId,
+                    key: entry.key,
+                    reason: 'not-found',
+                });
+                continue;
+            }
+
+            if (action.capability !== CAPABILITIES.MULTI || action.valueType !== 'as') {
+                skipped.push({
+                    schemaId: entry.schemaId,
+                    key: entry.key,
+                    reason: 'not-writable',
+                });
+                continue;
+            }
+
+            if (areBindingsEqual(action.bindings, entry.bindings)) {
+                unchanged.push(action);
+            } else {
+                changes.push({
+                    action,
+                    nextBindings: [...entry.bindings],
+                });
+            }
+        }
+
+        return {changes, unchanged, skipped};
+    }
+
+    applyBackupImport(backup: KeybindingBackup): BackupImportResult {
+        const plan = this.planBackupImport(backup);
+        let applied = 0;
+        const errors: string[] = [];
+
+        for (const change of plan.changes) {
+            try {
+                this._backend.writeBindings(change.action, change.nextBindings);
+                applied++;
+            } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                errors.push(`${change.action.id}: ${message}`);
+            }
+        }
+
+        const snapshot = this.loadAll();
+        return {
+            ok: errors.length === 0,
+            applied,
+            unchanged: plan.unchanged.length,
+            skipped: plan.skipped.length,
+            errors,
+            snapshot,
+        };
     }
 
     watch(onChange: (snapshot: KeybindingSnapshot) => void): () => void {
