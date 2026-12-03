@@ -55,14 +55,10 @@ make enable
 make prefs
 ```
 
-## Documentation
+## Contributing
 
-- [AGENTS.md](AGENTS.md) — Conventions and instructions for contributors and AI agents.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System architecture, extension boundaries, and GNOME 51 GSettings details.
-- [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) — Directory layout and file responsibilities.
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — Setup, packaging, testing, and debugging guide.
-- [docs/ROADMAP.md](docs/ROADMAP.md) — Phased implementation plan and known GNOME limitations.
+Contributions are very welcome. Please create a issue or make a PR.
 
 ## License
 
-GPL-3.0-or-later.
+[GPL-3.0 License](LICENSE)
