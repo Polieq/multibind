@@ -1,64 +1,83 @@
 # MultiBind
 
-**MultiBind** is a GNOME Shell extension for managing multiple alternative keyboard shortcuts per GNOME action.
+**MultiBind** is a standalone GTK4 and libadwaita desktop application (`io.github.polieq.MultiBind`) for inspecting and managing multiple alternative keyboard shortcuts per GNOME action and custom command.
 
-GNOME's underlying GSettings schemas for window management, Mutter, GNOME Shell, and media keys already store keybindings as string arrays (`as`), allowing multiple shortcuts per action. However, GNOME Settings typically exposes a single shortcut slot per action. MultiBind provides a dedicated, HIG-aligned interface on top of GSettings—without patching GNOME Shell, Mutter, or GNOME Control Center.
+GNOME's underlying GSettings schemas for window management, Mutter, GNOME Shell, and media keys store shortcuts as string arrays (`as`), supporting multiple bindings per action even though GNOME Settings only exposes a single slot. MultiBind provides a dedicated, HIG-aligned interface directly on top of GSettings—no GNOME Shell extension, background daemon, or system patches required. *(The legacy GNOME Shell extension is preserved on the `gnome-extension` branch.)*
 
-## Current Status (Phase 3 — Conflict Resolution & Safety Workflows)
+## Features
 
-The repository provides the GNOME Shell extension foundation, read-only discovery, safe multi-binding editing, and **conflict resolution + JSON backup workflows**:
+- **Multi-binding for built-in GNOME actions:** Add, remove, and reset multiple alternative shortcuts for Window Management (`org.gnome.desktop.wm.keybindings`), Mutter (`org.gnome.mutter.keybindings`, `org.gnome.mutter.wayland.keybindings`), GNOME Shell (`org.gnome.shell.keybindings`), and editable Media & System Keys (`org.gnome.settings-daemon.plugins.media-keys`).
+- **Custom command management & multi-binding:** Create, edit, and delete custom shell commands (`org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`) and assign multiple shortcuts to the same command, grouped transparently inside MultiBind.
+- **Wayland-safe shortcut capture:** Interactive capture dialog using `Gtk.EventControllerKey` and `Gdk.Toplevel.inhibit_system_shortcuts()` so compositor-grabbed shortcuts (such as `<Super>` combinations) can be recorded reliably.
+- **Cross-schema conflict detection & resolution:** Detects shortcut collisions across all discovered schemas—including read-only `*-static` hardware keys and single-string Mutter bindings—with an interactive **Cancel / Keep Both / Reassign** warning dialog and a dedicated **Conflicts** view with one-click **Go to Action** navigation.
+- **Versioned JSON backup & restore:** Export and restore v2 JSON backups covering both built-in multi-binding actions and custom commands (backward-compatible with v1 backups), with a dry-run preview dialog before applying changes.
+- **Live GSettings sync:** Watches GSettings `changed` signals so external shortcut edits (e.g., from GNOME Settings or `gsettings`) update the UI automatically.
+- **Standalone desktop app:** Runs as a standard `multibind` GTK4/libadwaita application (`io.github.polieq.MultiBind`) with no GNOME Shell extension or background service.
 
-- Inspects installed GNOME 51 GSettings schemas safely via `Gio.SettingsSchemaSource`.
-- Classifies each action by capability:
-  - **Multi-binding (`as`):** Window Manager (`org.gnome.desktop.wm.keybindings`), Mutter (`org.gnome.mutter.keybindings`, `org.gnome.mutter.wayland.keybindings`), GNOME Shell (`org.gnome.shell.keybindings`), and editable Media Keys (`org.gnome.settings-daemon.plugins.media-keys`).
-  - **Static hardware bindings (`static-readonly`):** `*-static` keys in `media-keys` (shown for transparency and conflict detection; never modified).
-  - **Single-binding only (`s`):** Custom shortcuts (`org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`) and single-string Mutter keys (`overlay-key`, `locate-pointer-key`).
-- Detects cross-schema accelerator conflicts and warns interactively before saving a colliding shortcut (**Cancel**, **Keep Both**, or **Reassign** from writable actions).
-- Includes a dedicated **Conflicts** tab in the Preferences UI grouping colliding actions per shortcut with one-click **Go to Action** navigation and quick removal.
-- Lets you expand any `multi` action in the **Shortcuts** tab (`src/prefs.ts`) to:
-  - Capture and add alternative shortcuts via an interactive `Adw.Dialog` with Wayland shortcut inhibition (`Gdk.Toplevel.inhibit_system_shortcuts()`).
-  - Remove individual shortcuts from an action without affecting its other bindings.
-  - Reset an action back to its GSettings schema default (`Gio.Settings.reset()`).
-- Exports and imports versioned JSON backups of multi-binding shortcuts (with dry-run preview confirmation) from the **Overview** tab.
-- Watches GSettings `changed` signals so external shortcut edits refresh the preferences UI live.
-- Provides a lightweight top-bar indicator (`src/extension.ts`) and a libadwaita Preferences UI (`src/prefs.ts`) using `Adw.PreferencesPage`, `Adw.ExpanderRow`, `Adw.ActionRow`, `Adw.AlertDialog`, `Adw.StatusPage`, and `Adw.ShortcutLabel`.
-
-## Quick Start
+## Installation & Building
 
 ### Prerequisites
 
-- GNOME Shell 50 / 51 (Wayland)
-- `gjs` (1.90+), `gtk4` (4.24+), `libadwaita-1` (1.10+), `gnome-extensions`, `glib-compile-schemas`, `make`
-- `node` / `npm` (or global `tsc`) for TypeScript compilation
+- GNOME 50 / 51 (Wayland)
+- Runtime: `gjs`, `gtk4`, `libadwaita-1`, `glib-2.0` / `gio-2.0`
+- Build & validation: `meson` (`>= 1.0.0`), `ninja`, `make`, `glib-compile-schemas`, `node` / `npm` (or global `tsc`)
+- Optional validation & i18n tools: `desktop-file-validate`, `appstreamcli`, `gettext` (`xgettext`, `msgmerge`)
 
-### Build, Test & Install
+### Build & Run Locally
 
 ```bash
 # Install the TypeScript compiler devDependency
 npm install
 
-# Compile TypeScript -> dist/ and pack multibind@polieq.shell-extension.zip
+# Compile TypeScript, desktop metadata, AppStream file, and GSettings schema into builddir/
 make build
 
-# Run TypeScript typecheck and validate the extension's GSettings schema
+# Validate TypeScript types, GSettings schema, .desktop entry, and AppStream metadata
 make check
 
-# Run the unit test suite (read-only)
+# Run the unit test suite via Meson (read-only; never modifies user GSettings)
 make test
+
+# Run MultiBind directly from builddir without installing
+make run
 
 # Inspect discovered GNOME keybindings in the terminal (read-only)
 make dump
-
-# Install, enable, and open the extension preferences window
-make install
-make enable
-make prefs
 ```
+
+### Install & Uninstall
+
+By default, `make install` installs to `~/.local` (`PREFIX=$(HOME)/.local`). For system-wide or distro packaging installs, pass `PREFIX=/usr` (and `DESTDIR=...` if staging):
+
+```bash
+# User-local install (~/.local/bin/multibind, ~/.local/share/...)
+make install
+
+# System-wide install (/usr/bin/multibind, /usr/share/...)
+sudo make install PREFIX=/usr
+
+# Direct Meson workflow (equivalent)
+meson setup builddir --prefix=/usr
+meson compile -C builddir
+meson test -C builddir --print-errorlogs
+sudo meson install -C builddir
+
+# Uninstall
+make uninstall
+# or for a custom prefix:
+sudo make uninstall PREFIX=/usr
+```
+
+## Known GNOME Limitations
+
+- **Custom command sibling entries in GNOME Settings:** GNOME's relocatable `org.gnome.settings-daemon.plugins.media-keys.custom-keybinding` schema stores `binding` as a single string (`s`). MultiBind enables multiple shortcuts per custom command by managing sibling dconf entries with identical `name` and `command` values, which means each shortcut appears as its own row in GNOME Settings.
+- **Single-string Mutter keys:** `overlay-key` and `locate-pointer-key` in `org.gnome.mutter` have GSettings type `s` (single string) and cannot store multiple bindings. MultiBind surfaces them as read-only for conflict visibility.
+- **Global Shortcuts Portal:** `org.gnome.settings-daemon.global-shortcuts` (`a(sa{sv})`) is managed by `xdg-desktop-portal` and is outside direct GSettings array editing.
 
 ## Contributing
 
-Contributions are very welcome. Please create a issue or make a PR.
+Contributions are welcome! Please open an issue or submit a pull request.
 
 ## License
 
-[GPL-3.0 License](LICENSE)
+[GPL-3.0-or-later](LICENSE)
