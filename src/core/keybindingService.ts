@@ -22,6 +22,7 @@ export interface DiscoveredGroup {
 export interface DiscoveryStats {
     readonly totalActions: number;
     readonly multiCapable: number;
+    readonly customCommands: number;
     readonly singleOnly: number;
     readonly staticReadonly: number;
     readonly assignedMultiple: number;
@@ -46,9 +47,15 @@ export type MutationFailureReason =
     | 'not-found'
     | 'not-writable'
     | 'invalid-accelerator'
+    | 'invalid-input'
+    | 'incomplete-custom-command'
     | 'duplicate'
     | 'binding-not-found'
     | 'backend-error';
+
+export interface CreateCustomCommandOptions {
+    readonly reassignConflicts?: boolean;
+}
 
 export interface MutationResult {
     readonly ok: boolean;
@@ -84,10 +91,26 @@ export interface BackupImportResult {
 }
 
 /**
+ * Return true iff a custom command action has non-empty trimmed name and command.
+ */
+export function isCustomActionComplete(action: ActionRecord): boolean {
+    return (
+        typeof action.customName === 'string' &&
+        action.customName.trim() !== '' &&
+        typeof action.command === 'string' &&
+        action.command.trim() !== ''
+    );
+}
+
+/**
  * Coordinates keybinding discovery, capability classification, filtering,
  * and conflict detection across all configured GNOME schemas.
  */
 export class KeybindingService {
+    static isCustomActionComplete(action: ActionRecord): boolean {
+        return isCustomActionComplete(action);
+    }
+
     private readonly _backend: KeybindingBackend;
     private readonly _catalog: readonly SchemaCatalogEntry[];
     private _groups: DiscoveredGroup[] = [];
@@ -130,22 +153,23 @@ export class KeybindingService {
         return this.getSnapshot();
     }
 
+    private _formatSearchHaystack(action: ActionRecord): string {
+        return [
+            action.title,
+            action.key,
+            action.schemaId,
+            action.description,
+            action.command ?? '',
+            ...action.bindings,
+        ]
+            .join(' ')
+            .toLowerCase();
+    }
+
     private _buildSearchIndex(actions: readonly ActionRecord[]): Map<string, string> {
         const index = new Map<string, string>();
-        for (const action of actions) {
-            index.set(
-                action.id,
-                [
-                    action.title,
-                    action.key,
-                    action.schemaId,
-                    action.description,
-                    ...action.bindings,
-                ]
-                    .join(' ')
-                    .toLowerCase()
-            );
-        }
+        for (const action of actions)
+            index.set(action.id, this._formatSearchHaystack(action));
         return index;
     }
 
@@ -200,27 +224,181 @@ export class KeybindingService {
         };
     }
 
+    private _isWritableStandardMulti(action: ActionRecord): boolean {
+        return (
+            action.capability === CAPABILITIES.MULTI &&
+            action.valueType === 'as' &&
+            action.path === null
+        );
+    }
+
+    private _isWritableCustom(action: ActionRecord): boolean {
+        return (
+            action.capability === CAPABILITIES.CUSTOM_MULTI &&
+            (action.customPaths.length > 0 || action.path !== null)
+        );
+    }
+
+    private _isCompleteCustom(action: ActionRecord): boolean {
+        return isCustomActionComplete(action);
+    }
+
+    private _isWritableForBindingRemoval(action: ActionRecord): boolean {
+        return this._isWritableStandardMulti(action) || this._isWritableCustom(action);
+    }
+
     private _resolveWritableAction(
+        actionId: string,
+        {
+            allowCustom = true,
+            requireCompleteCustom = true,
+        }: {allowCustom?: boolean; requireCompleteCustom?: boolean} = {}
+    ): {action: ActionRecord} | {failure: MutationResult} {
+        const action = this.getActionById(actionId);
+        if (!action)
+            return {failure: this._fail('not-found', `Action not found: ${actionId}`)};
+
+        if (this._isWritableStandardMulti(action))
+            return {action};
+
+        if (action.capability === CAPABILITIES.CUSTOM_MULTI) {
+            if (!allowCustom) {
+                return {
+                    failure: this._fail(
+                        'not-writable',
+                        `Custom command "${action.title}" cannot be reset to schema defaults`
+                    ),
+                };
+            }
+            if (!this._isWritableCustom(action)) {
+                return {
+                    failure: this._fail(
+                        'not-writable',
+                        `Action "${action.title}" does not support multi-binding edits`
+                    ),
+                };
+            }
+            if (requireCompleteCustom && !this._isCompleteCustom(action)) {
+                return {
+                    failure: this._fail(
+                        'incomplete-custom-command',
+                        `Custom command "${action.title}" must have both a name and a command before adding shortcuts`
+                    ),
+                };
+            }
+            return {action};
+        }
+
+        return {
+            failure: this._fail(
+                'not-writable',
+                `Action "${action.title}" does not support multi-binding edits`
+            ),
+        };
+    }
+
+    private _resolveCustomAction(
         actionId: string
     ): {action: ActionRecord} | {failure: MutationResult} {
         const action = this.getActionById(actionId);
         if (!action)
             return {failure: this._fail('not-found', `Action not found: ${actionId}`)};
 
-        if (
-            action.capability !== CAPABILITIES.MULTI ||
-            action.valueType !== 'as' ||
-            action.path !== null
-        ) {
+        if (!this._isWritableCustom(action)) {
             return {
                 failure: this._fail(
                     'not-writable',
-                    `Action "${action.title}" does not support multi-binding edits`
+                    `Action "${action.title}" is not an editable custom command`
                 ),
             };
         }
 
         return {action};
+    }
+
+    private _parseCustomCommandFields(
+        name: string,
+        command: string
+    ): {name: string; command: string} | {failure: MutationResult} {
+        const trimmedName = typeof name === 'string' ? name.trim() : '';
+        const trimmedCommand = typeof command === 'string' ? command.trim() : '';
+        if (trimmedName === '' || trimmedCommand === '') {
+            return {
+                failure: this._fail(
+                    'invalid-input',
+                    'Custom command name and command cannot be empty'
+                ),
+            };
+        }
+        return {name: trimmedName, command: trimmedCommand};
+    }
+
+    private _validateNewBindingForAction(
+        action: ActionRecord,
+        accelerator: string
+    ): {trimmed: string; normalized: string} | {failure: MutationResult} {
+        const trimmed = typeof accelerator === 'string' ? accelerator.trim() : '';
+        const normalized = normalizeAccelerator(trimmed);
+        if (!normalized) {
+            return {
+                failure: this._fail(
+                    'invalid-accelerator',
+                    'Shortcut cannot be empty or disabled'
+                ),
+            };
+        }
+
+        const alreadyBound = action.bindings.some(
+            existing => normalizeAccelerator(existing) === normalized
+        );
+        if (alreadyBound) {
+            return {
+                failure: this._fail(
+                    'duplicate',
+                    `Shortcut "${trimmed}" is already assigned to "${action.title}"`
+                ),
+            };
+        }
+
+        return {trimmed, normalized};
+    }
+
+    private _findCustomActionByIdentity(
+        name: string,
+        command: string,
+        excludeActionId?: string
+    ): ActionRecord | undefined {
+        return this._actions.find(action => {
+            if (action.capability !== CAPABILITIES.CUSTOM_MULTI)
+                return false;
+            if (excludeActionId && action.id === excludeActionId)
+                return false;
+            return (
+                (action.customName ?? '').trim() === name &&
+                (action.command ?? '').trim() === command
+            );
+        });
+    }
+
+    private _stripBindingsFromWritableConflicts(
+        normalizedBindings: ReadonlySet<string>,
+        excludeActionId?: string
+    ): void {
+        if (normalizedBindings.size === 0)
+            return;
+
+        for (const action of this._actions) {
+            if (excludeActionId && action.id === excludeActionId)
+                continue;
+            if (!this._isWritableForBindingRemoval(action))
+                continue;
+
+            const remaining = action.bindings.filter(
+                binding => !normalizedBindings.has(normalizeAccelerator(binding))
+            );
+            if (remaining.length !== action.bindings.length)
+                this._backend.writeBindings(action, remaining);
+        }
     }
 
     addBinding(actionId: string, accelerator: string): MutationResult {
@@ -229,27 +407,12 @@ export class KeybindingService {
             return resolved.failure;
 
         const {action} = resolved;
-        const trimmed = typeof accelerator === 'string' ? accelerator.trim() : '';
-        const normalized = normalizeAccelerator(trimmed);
-        if (!normalized) {
-            return this._fail(
-                'invalid-accelerator',
-                'Shortcut cannot be empty or disabled'
-            );
-        }
-
-        const alreadyBound = action.bindings.some(
-            existing => normalizeAccelerator(existing) === normalized
-        );
-        if (alreadyBound) {
-            return this._fail(
-                'duplicate',
-                `Shortcut "${trimmed}" is already assigned to "${action.title}"`
-            );
-        }
+        const validated = this._validateNewBindingForAction(action, accelerator);
+        if ('failure' in validated)
+            return validated.failure;
 
         try {
-            this._backend.writeBindings(action, [...action.bindings, trimmed]);
+            this._backend.writeBindings(action, [...action.bindings, validated.trimmed]);
             const snapshot = this.loadAll();
             return {ok: true, snapshot, error: null};
         } catch (err) {
@@ -259,7 +422,10 @@ export class KeybindingService {
     }
 
     removeBinding(actionId: string, accelerator: string): MutationResult {
-        const resolved = this._resolveWritableAction(actionId);
+        const resolved = this._resolveWritableAction(actionId, {
+            allowCustom: true,
+            requireCompleteCustom: false,
+        });
         if ('failure' in resolved)
             return resolved.failure;
 
@@ -293,7 +459,7 @@ export class KeybindingService {
     }
 
     resetAction(actionId: string): MutationResult {
-        const resolved = this._resolveWritableAction(actionId);
+        const resolved = this._resolveWritableAction(actionId, {allowCustom: false});
         if ('failure' in resolved)
             return resolved.failure;
 
@@ -314,43 +480,128 @@ export class KeybindingService {
             return resolved.failure;
 
         const {action: target} = resolved;
-        const trimmed = typeof accelerator === 'string' ? accelerator.trim() : '';
-        const normalized = normalizeAccelerator(trimmed);
-        if (!normalized) {
-            return this._fail(
-                'invalid-accelerator',
-                'Shortcut cannot be empty or disabled'
-            );
-        }
-
-        const alreadyBound = target.bindings.some(
-            existing => normalizeAccelerator(existing) === normalized
-        );
-        if (alreadyBound) {
-            return this._fail(
-                'duplicate',
-                `Shortcut "${trimmed}" is already assigned to "${target.title}"`
-            );
-        }
-
-        const writableConflicts = this.findConflictsForAccelerator(
-            trimmed,
-            target.id
-        ).filter(
-            conflict =>
-                conflict.capability === CAPABILITIES.MULTI &&
-                conflict.valueType === 'as' &&
-                conflict.path === null
-        );
+        const validated = this._validateNewBindingForAction(target, accelerator);
+        if ('failure' in validated)
+            return validated.failure;
 
         try {
-            for (const conflict of writableConflicts) {
-                const remaining = conflict.bindings.filter(
-                    binding => normalizeAccelerator(binding) !== normalized
+            this._stripBindingsFromWritableConflicts(
+                new Set([validated.normalized]),
+                target.id
+            );
+            this._backend.writeBindings(target, [...target.bindings, validated.trimmed]);
+            const snapshot = this.loadAll();
+            return {ok: true, snapshot, error: null};
+        } catch (err) {
+            this.loadAll();
+            const message = err instanceof Error ? err.message : String(err);
+            return this._fail('backend-error', message);
+        }
+    }
+
+    /**
+     * Create a new custom command with optional initial bindings and optional
+     * reassignment of colliding shortcuts from writable actions.
+     */
+    createCustomCommand(
+        name: string,
+        command: string,
+        initialBindings: readonly string[] = [],
+        options: CreateCustomCommandOptions = {}
+    ): MutationResult {
+        const parsed = this._parseCustomCommandFields(name, command);
+        if ('failure' in parsed)
+            return parsed.failure;
+
+        if (this._findCustomActionByIdentity(parsed.name, parsed.command)) {
+            return this._fail(
+                'duplicate',
+                `A custom command named "${parsed.name}" with command "${parsed.command}" already exists`
+            );
+        }
+
+        const rawBindings = Array.isArray(initialBindings) ? initialBindings : [];
+        const validatedBindings: string[] = [];
+        const seenNormalized = new Set<string>();
+        for (const rawBinding of rawBindings) {
+            const trimmed = typeof rawBinding === 'string' ? rawBinding.trim() : '';
+            const normalized = normalizeAccelerator(trimmed);
+            if (!normalized) {
+                return this._fail(
+                    'invalid-accelerator',
+                    'Shortcut cannot be empty or disabled'
                 );
-                this._backend.writeBindings(conflict, remaining);
             }
-            this._backend.writeBindings(target, [...target.bindings, trimmed]);
+            if (!seenNormalized.has(normalized)) {
+                seenNormalized.add(normalized);
+                validatedBindings.push(trimmed);
+            }
+        }
+
+        try {
+            if (options?.reassignConflicts)
+                this._stripBindingsFromWritableConflicts(seenNormalized);
+            this._backend.createCustomCommand(
+                parsed.name,
+                parsed.command,
+                validatedBindings
+            );
+            const snapshot = this.loadAll();
+            return {ok: true, snapshot, error: null};
+        } catch (err) {
+            this.loadAll();
+            const message = err instanceof Error ? err.message : String(err);
+            return this._fail('backend-error', message);
+        }
+    }
+
+    /**
+     * Rename or change the shell command of an existing custom command action
+     * across all of its underlying GSettings paths.
+     */
+    updateCustomCommand(
+        actionId: string,
+        name: string,
+        command: string
+    ): MutationResult {
+        const resolved = this._resolveCustomAction(actionId);
+        if ('failure' in resolved)
+            return resolved.failure;
+
+        const {action} = resolved;
+        const parsed = this._parseCustomCommandFields(name, command);
+        if ('failure' in parsed)
+            return parsed.failure;
+
+        if (this._findCustomActionByIdentity(parsed.name, parsed.command, action.id)) {
+            return this._fail(
+                'duplicate',
+                `A custom command named "${parsed.name}" with command "${parsed.command}" already exists`
+            );
+        }
+
+        try {
+            this._backend.updateCustomCommand(action, parsed.name, parsed.command);
+            const snapshot = this.loadAll();
+            return {ok: true, snapshot, error: null};
+        } catch (err) {
+            this.loadAll();
+            const message = err instanceof Error ? err.message : String(err);
+            return this._fail('backend-error', message);
+        }
+    }
+
+    /**
+     * Delete a custom command action and unlink/reset all of its GSettings paths.
+     */
+    deleteCustomCommand(actionId: string): MutationResult {
+        const resolved = this._resolveCustomAction(actionId);
+        if ('failure' in resolved)
+            return resolved.failure;
+
+        const {action} = resolved;
+        try {
+            this._backend.deleteCustomCommand(action);
             const snapshot = this.loadAll();
             return {ok: true, snapshot, error: null};
         } catch (err) {
@@ -382,11 +633,7 @@ export class KeybindingService {
                 continue;
             }
 
-            if (
-            action.capability !== CAPABILITIES.MULTI ||
-            action.valueType !== 'as' ||
-            action.path !== null
-        ) {
+            if (!this._isWritableStandardMulti(action)) {
                 skipped.push({
                     schemaId: entry.schemaId,
                     key: entry.key,
@@ -452,6 +699,7 @@ export class KeybindingService {
 
     getStats(): DiscoveryStats {
         let multiCapable = 0;
+        let customCommands = 0;
         let singleOnly = 0;
         let staticReadonly = 0;
         let assignedMultiple = 0;
@@ -459,6 +707,8 @@ export class KeybindingService {
         for (const action of this._actions) {
             if (action.capability === CAPABILITIES.MULTI)
                 multiCapable++;
+            else if (action.capability === CAPABILITIES.CUSTOM_MULTI)
+                customCommands++;
             else if (action.capability === CAPABILITIES.SINGLE)
                 singleOnly++;
             else if (action.capability === CAPABILITIES.STATIC_READONLY)
@@ -471,6 +721,7 @@ export class KeybindingService {
         return {
             totalActions: this._actions.length,
             multiCapable,
+            customCommands,
             singleOnly,
             staticReadonly,
             assignedMultiple,
@@ -501,15 +752,7 @@ export class KeybindingService {
 
             const haystack =
                 this._searchHaystacks.get(action.id) ??
-                [
-                    action.title,
-                    action.key,
-                    action.schemaId,
-                    action.description,
-                    ...action.bindings,
-                ]
-                    .join(' ')
-                    .toLowerCase();
+                this._formatSearchHaystack(action);
 
             return haystack.includes(normalizedQuery);
         });

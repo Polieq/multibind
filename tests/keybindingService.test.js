@@ -3,8 +3,11 @@ import GLib from 'gi://GLib?version=2.0';
 import {BACKUP_FORMAT, BACKUP_VERSION} from '../dist/core/backupCodec.js';
 import {GSettingsBackend} from '../dist/core/gsettingsBackend.js';
 import {CAPABILITIES, createActionRecord} from '../dist/core/keybindingModel.js';
-import {KeybindingService} from '../dist/core/keybindingService.js';
+import {KeybindingService, isCustomActionComplete} from '../dist/core/keybindingService.js';
 import {TestSuite, assert, assertDeepEqual, assertEqual} from './testHarness.js';
+
+const CUSTOM_SCHEMA_ID = 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding';
+const CUSTOM_PATH_PREFIX = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/';
 
 class MockBackend {
     constructor(entriesByGroup) {
@@ -12,6 +15,33 @@ class MockBackend {
         this._listeners = new Set();
         this.writeCalls = 0;
         this.resetCalls = 0;
+        this.createCalls = 0;
+        this.updateCalls = 0;
+        this.deleteCalls = 0;
+    }
+
+    _allocateCustomPaths(count) {
+        const group = this._entriesByGroup.custom;
+        const used = new Set();
+        if (group) {
+            for (const item of group.actions) {
+                for (const p of item.customPaths)
+                    used.add(p);
+                if (item.path)
+                    used.add(item.path);
+            }
+        }
+        const allocated = [];
+        let index = 0;
+        while (allocated.length < count) {
+            const candidate = `${CUSTOM_PATH_PREFIX}custom${index}/`;
+            index++;
+            if (!used.has(candidate)) {
+                used.add(candidate);
+                allocated.push(candidate);
+            }
+        }
+        return allocated;
     }
 
     readCatalogEntry(entry) {
@@ -27,14 +57,40 @@ class MockBackend {
         const group = this._entriesByGroup[action.groupId];
         if (!group)
             throw new Error(`Missing group ${action.groupId}`);
-        group.actions = group.actions.map(item =>
-            item.id === action.id
-                ? createActionRecord({
+        const targetCount = Math.max(1, bindings.length);
+        group.actions = group.actions.map(item => {
+            if (item.id !== action.id)
+                return item;
+            if (item.capability === CAPABILITIES.CUSTOM_MULTI) {
+                const name = (item.customName ?? '').trim();
+                const cmd = (item.command ?? '').trim();
+                if (bindings.length > 1 && (name === '' || cmd === '')) {
+                    throw new Error(
+                        `Incomplete custom command "${item.id}" cannot have multiple bindings`
+                    );
+                }
+                const existing = item.customPaths.length > 0
+                    ? [...item.customPaths]
+                    : (item.path ? [item.path] : []);
+                let nextPaths;
+                if (existing.length >= targetCount) {
+                    nextPaths = existing.slice(0, targetCount);
+                } else {
+                    const extra = this._allocateCustomPaths(targetCount - existing.length);
+                    nextPaths = [...existing, ...extra];
+                }
+                return createActionRecord({
                     ...item,
+                    path: nextPaths[0] ?? item.path,
+                    customPaths: nextPaths,
                     bindings: [...bindings],
-                })
-                : item
-        );
+                });
+            }
+            return createActionRecord({
+                ...item,
+                bindings: [...bindings],
+            });
+        });
     }
 
     resetKey(action) {
@@ -50,6 +106,79 @@ class MockBackend {
                 })
                 : item
         );
+    }
+
+    createCustomCommand(name, command, bindings) {
+        this.createCalls++;
+        const trimmedName = name.trim();
+        const trimmedCommand = command.trim();
+        if (trimmedName === '' || trimmedCommand === '')
+            throw new Error('Custom command name and command must be non-empty');
+
+        if (!this._entriesByGroup.custom) {
+            this._entriesByGroup.custom = {
+                available: true,
+                actions: [],
+                error: null,
+            };
+        }
+        const group = this._entriesByGroup.custom;
+        const pathCount = Math.max(1, bindings.length);
+        const allocatedPaths = this._allocateCustomPaths(pathCount);
+        const record = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom Shortcuts',
+            key: 'binding',
+            path: allocatedPaths[0],
+            customPaths: allocatedPaths,
+            customName: trimmedName,
+            title: trimmedName,
+            description: `Command: ${trimmedCommand}`,
+            bindings: [...bindings],
+            defaultBindings: [],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+            command: trimmedCommand,
+        });
+        group.actions = [...group.actions, record];
+        return allocatedPaths[0];
+    }
+
+    updateCustomCommand(action, name, command) {
+        this.updateCalls++;
+        const trimmedName = name.trim();
+        const trimmedCommand = command.trim();
+        if (trimmedName === '' || trimmedCommand === '')
+            throw new Error('Custom command name and command must be non-empty');
+
+        const group = this._entriesByGroup[action.groupId];
+        if (!group)
+            throw new Error(`Missing group ${action.groupId}`);
+        const idx = group.actions.findIndex(item => item.id === action.id);
+        if (idx === -1)
+            throw new Error(`Action not found: ${action.id}`);
+
+        const current = group.actions[idx];
+        const updated = createActionRecord({
+            ...current,
+            customName: trimmedName,
+            title: trimmedName,
+            command: trimmedCommand,
+            description: `Command: ${trimmedCommand}`,
+        });
+        group.actions = group.actions.map((item, i) => (i === idx ? updated : item));
+    }
+
+    deleteCustomCommand(action) {
+        this.deleteCalls++;
+        const group = this._entriesByGroup[action.groupId];
+        if (!group)
+            throw new Error(`Missing group ${action.groupId}`);
+        const exists = group.actions.some(item => item.id === action.id);
+        if (!exists)
+            throw new Error(`Action not found: ${action.id}`);
+        group.actions = group.actions.filter(item => item.id !== action.id);
     }
 
     watchCatalog(_catalog, onChange) {
@@ -71,7 +200,8 @@ export function buildKeybindingServiceSuite() {
     suite.test('aggregates stats, filtering, and conflicts from a mock backend', () => {
         const catalog = [
             {groupId: 'wm', title: 'Window Management', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
-            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: 'custom'},
+            {groupId: 'mutter-single', title: 'Mutter Single', description: 'Single', schemaId: 'org.gnome.mutter'},
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
             {groupId: 'missing', title: 'Missing', description: 'Missing', schemaId: 'org.example.missing'},
         ];
 
@@ -86,37 +216,55 @@ export function buildKeybindingServiceSuite() {
             capability: CAPABILITIES.MULTI,
         });
 
-        const customSingle = createActionRecord({
-            schemaId: 'custom',
+        const mutterSingle = createActionRecord({
+            schemaId: 'org.gnome.mutter',
+            groupId: 'mutter-single',
+            groupTitle: 'Mutter Single',
+            key: 'overlay-key',
+            title: 'Overlay key',
+            bindings: ['Super_L'],
+            defaultBindings: ['Super_L'],
+            capability: CAPABILITIES.SINGLE,
+            valueType: 's',
+        });
+
+        const customMulti = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
             groupId: 'custom',
             groupTitle: 'Custom',
             key: 'binding',
-            path: '/custom/0/',
+            path: `${CUSTOM_PATH_PREFIX}custom0/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom0/`],
+            customName: 'Terminal',
             title: 'Terminal',
+            command: 'ptyxis',
             bindings: ['<Super>q'],
             defaultBindings: [],
-            capability: CAPABILITIES.SINGLE,
+            capability: CAPABILITIES.CUSTOM_MULTI,
             valueType: 's',
         });
 
         const backend = new MockBackend({
             wm: {available: true, actions: [wmMulti], error: null},
-            custom: {available: true, actions: [customSingle], error: null},
+            'mutter-single': {available: true, actions: [mutterSingle], error: null},
+            custom: {available: true, actions: [customMulti], error: null},
         });
 
         const service = new KeybindingService(backend, catalog);
         const snapshot = service.loadAll();
 
-        assertEqual(snapshot.stats.totalActions, 2);
+        assertEqual(snapshot.stats.totalActions, 3);
         assertEqual(snapshot.stats.multiCapable, 1);
+        assertEqual(snapshot.stats.customCommands, 1);
         assertEqual(snapshot.stats.singleOnly, 1);
         assertEqual(snapshot.stats.assignedMultiple, 1);
         assertEqual(snapshot.stats.conflictingAccelerators, 1);
-        assertEqual(snapshot.groups[2].available, false);
+        assertEqual(snapshot.groups[3].available, false);
 
         assertEqual(service.filterActions({groupId: 'multi-assigned'}).length, 1);
         assertEqual(service.filterActions({groupId: 'conflicts'}).length, 2);
         assertEqual(service.filterActions({query: 'terminal'}).length, 1);
+        assertEqual(service.filterActions({query: 'ptyxis'}).length, 1);
         assertEqual(service.filterActions({query: 'Alt>F4'}).length, 1);
     });
 
@@ -192,7 +340,7 @@ export function buildKeybindingServiceSuite() {
     suite.test('adds, removes, and resets multi bindings safely while guarding invalid mutations', () => {
         const catalog = [
             {groupId: 'wm', title: 'Window Management', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
-            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: 'custom'},
+            {groupId: 'mutter-single', title: 'Mutter Single', description: 'Single', schemaId: 'org.gnome.mutter'},
             {groupId: 'media', title: 'Media', description: 'Media', schemaId: 'media'},
         ];
 
@@ -208,15 +356,14 @@ export function buildKeybindingServiceSuite() {
             valueType: 'as',
         });
 
-        const customSingle = createActionRecord({
-            schemaId: 'custom',
-            groupId: 'custom',
-            groupTitle: 'Custom',
-            key: 'binding',
-            path: '/custom/0/',
-            title: 'Terminal',
-            bindings: ['<Super>t'],
-            defaultBindings: [],
+        const mutterSingle = createActionRecord({
+            schemaId: 'org.gnome.mutter',
+            groupId: 'mutter-single',
+            groupTitle: 'Mutter Single',
+            key: 'overlay-key',
+            title: 'Overlay key',
+            bindings: ['Super_L'],
+            defaultBindings: ['Super_L'],
             capability: CAPABILITIES.SINGLE,
             valueType: 's',
         });
@@ -235,7 +382,7 @@ export function buildKeybindingServiceSuite() {
 
         const backend = new MockBackend({
             wm: {available: true, actions: [wmClose], error: null},
-            custom: {available: true, actions: [customSingle], error: null},
+            'mutter-single': {available: true, actions: [mutterSingle], error: null},
             media: {available: true, actions: [staticKey], error: null},
         });
 
@@ -262,10 +409,10 @@ export function buildKeybindingServiceSuite() {
         assertEqual(emptyRes.reason, 'invalid-accelerator');
 
         // Reject non-writable and unknown actions
-        assertEqual(service.addBinding(customSingle.id, '<Super>x').reason, 'not-writable');
+        assertEqual(service.addBinding(mutterSingle.id, '<Super>x').reason, 'not-writable');
         assertEqual(service.addBinding(staticKey.id, '<Super>x').reason, 'not-writable');
         assertEqual(service.addBinding('unknown:key', '<Super>x').reason, 'not-found');
-        assertEqual(service.resetAction(customSingle.id).reason, 'not-writable');
+        assertEqual(service.resetAction(mutterSingle.id).reason, 'not-writable');
         assertEqual(backend.writeCalls, 1);
         assertEqual(backend.resetCalls, 0);
 
@@ -539,6 +686,486 @@ export function buildKeybindingServiceSuite() {
             elapsedMs < 100,
             `Expected 200 filterActions calls over 250 actions to finish in <100ms, took ${elapsedMs.toFixed(2)}ms`
         );
+    });
+
+    suite.test('creates custom commands with validation, duplicate detection, and stats tracking', () => {
+        const catalog = [
+            {groupId: 'custom', title: 'Custom Shortcuts', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
+        ];
+        const backend = new MockBackend({
+            custom: {available: true, actions: [], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        const created = service.createCustomCommand('Terminal', 'ptyxis', ['<Super>t']);
+        assertEqual(created.ok, true);
+        assertEqual(created.error, null);
+        assertEqual(created.snapshot.stats.customCommands, 1);
+        assertEqual(created.snapshot.actions.length, 1);
+        assertEqual(created.snapshot.actions[0].customName, 'Terminal');
+        assertEqual(created.snapshot.actions[0].command, 'ptyxis');
+        assertDeepEqual([...created.snapshot.actions[0].bindings], ['<Super>t']);
+        assertEqual(service.filterActions({query: 'ptyxis'}).length, 1);
+
+        // Blank name / command rejected with invalid-input
+        const blankName = service.createCustomCommand('   ', 'nautilus', ['<Super>e']);
+        assertEqual(blankName.ok, false);
+        assertEqual(blankName.reason, 'invalid-input');
+
+        const blankCmd = service.createCustomCommand('Files', '', ['<Super>e']);
+        assertEqual(blankCmd.ok, false);
+        assertEqual(blankCmd.reason, 'invalid-input');
+
+        // Duplicate (name, command) rejected with duplicate (trimmed comparison)
+        const dupCmd = service.createCustomCommand(' Terminal ', ' ptyxis ', ['<Super>y']);
+        assertEqual(dupCmd.ok, false);
+        assertEqual(dupCmd.reason, 'duplicate');
+
+        // Same name with different command is allowed
+        const sameNameDiffCmd = service.createCustomCommand('Terminal', 'gnome-terminal', []);
+        assertEqual(sameNameDiffCmd.ok, true);
+        assertEqual(sameNameDiffCmd.snapshot.stats.customCommands, 2);
+
+        // Invalid accelerator rejected with invalid-accelerator
+        const badAccel = service.createCustomCommand('Editor', 'gedit', ['disabled']);
+        assertEqual(badAccel.ok, false);
+        assertEqual(badAccel.reason, 'invalid-accelerator');
+
+        const partialBadAccel = service.createCustomCommand('Editor', 'gedit', ['<Super>e', '   ']);
+        assertEqual(partialBadAccel.ok, false);
+        assertEqual(partialBadAccel.reason, 'invalid-accelerator');
+        assertEqual(backend.createCalls, 2);
+    });
+
+    suite.test('createCustomCommand with reassignConflicts strips writable multi and custom-multi conflicts only', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'WM', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'mutter-single', title: 'Single', description: 'Single', schemaId: 'org.gnome.mutter'},
+            {groupId: 'media', title: 'Media', description: 'Media', schemaId: 'media'},
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
+        ];
+
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'close',
+            title: 'Close window',
+            bindings: ['<Alt>F4', '<Super>q'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const existingCustom = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom0/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom0/`],
+            customName: 'Old App',
+            title: 'Old App',
+            command: 'old-app',
+            bindings: ['<Alt>F4'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+        const staticKey = createActionRecord({
+            schemaId: 'media',
+            groupId: 'media',
+            groupTitle: 'Media',
+            key: 'close-static',
+            title: 'Static Close',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.STATIC_READONLY,
+            valueType: 'as',
+        });
+        const singleKey = createActionRecord({
+            schemaId: 'org.gnome.mutter',
+            groupId: 'mutter-single',
+            groupTitle: 'Single',
+            key: 'overlay-key',
+            title: 'Overlay',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.SINGLE,
+            valueType: 's',
+        });
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose], error: null},
+            'mutter-single': {available: true, actions: [singleKey], error: null},
+            media: {available: true, actions: [staticKey], error: null},
+            custom: {available: true, actions: [existingCustom], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        const res = service.createCustomCommand('Launcher', 'rofi', ['<Alt>F4'], {
+            reassignConflicts: true,
+        });
+        assertEqual(res.ok, true);
+        assertDeepEqual([...service.getActionById(wmClose.id).bindings], ['<Super>q']);
+        assertDeepEqual([...service.getActionById(existingCustom.id).bindings], []);
+        assertDeepEqual([...service.getActionById(staticKey.id).bindings], ['<Alt>F4']);
+        assertDeepEqual([...service.getActionById(singleKey.id).bindings], ['<Alt>F4']);
+
+        const launcher = res.snapshot.actions.find(a => a.customName === 'Launcher');
+        assert(Boolean(launcher), 'expected Launcher custom command to exist');
+        assertDeepEqual([...launcher.bindings], ['<Alt>F4']);
+
+        // Multi-binding initialBindings with reassignConflicts strips all matching bindings from one action
+        const multiTarget = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'minimize',
+            title: 'Minimize',
+            bindings: ['<Super>h', '<Super>m', '<Super>z'],
+            defaultBindings: ['<Super>h'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        backend._entriesByGroup.wm.actions = [...backend._entriesByGroup.wm.actions, multiTarget];
+        service.loadAll();
+
+        const multiReassign = service.createCustomCommand(
+            'Multi Reassign',
+            'multi-cmd',
+            ['<Super>h', '<Super>m'],
+            {reassignConflicts: true}
+        );
+        assertEqual(multiReassign.ok, true);
+        assertDeepEqual([...service.getActionById(multiTarget.id).bindings], ['<Super>z']);
+
+        // Without reassignConflicts, colliding bindings stay on existing actions and surface as conflicts
+        const keepBoth = service.createCustomCommand('Keep Both', 'keep-cmd', ['<Super>q']);
+        assertEqual(keepBoth.ok, true);
+        assertDeepEqual([...service.getActionById(wmClose.id).bindings], ['<Super>q']);
+        assert(keepBoth.snapshot.conflicts.byAccelerator.has('<Super>q'));
+    });
+
+    suite.test('adds and removes bindings on custom-multi actions and rejects resetAction', () => {
+        const catalog = [
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
+        ];
+        const terminal = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom0/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom0/`],
+            customName: 'Terminal',
+            title: 'Terminal',
+            command: 'ptyxis',
+            bindings: ['<Super>t'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+        const backend = new MockBackend({
+            custom: {available: true, actions: [terminal], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        const addRes = service.addBinding(terminal.id, '<Ctrl><Alt>t');
+        assertEqual(addRes.ok, true);
+        assertDeepEqual([...service.getActionById(terminal.id).bindings], ['<Super>t', '<Ctrl><Alt>t']);
+        assertEqual(addRes.snapshot.stats.assignedMultiple, 1);
+
+        // Removing bindings down to [] leaves custom command intact with bindings: []
+        const rem1 = service.removeBinding(terminal.id, '<Super>t');
+        assertEqual(rem1.ok, true);
+        assertDeepEqual([...service.getActionById(terminal.id).bindings], ['<Ctrl><Alt>t']);
+
+        const rem2 = service.removeBinding(terminal.id, '<Control><Alt>T');
+        assertEqual(rem2.ok, true);
+        assert(Boolean(service.getActionById(terminal.id)), 'custom command must remain after removing last binding');
+        assertDeepEqual([...service.getActionById(terminal.id).bindings], []);
+
+        // resetAction rejects custom-multi with not-writable
+        const resetRes = service.resetAction(terminal.id);
+        assertEqual(resetRes.ok, false);
+        assertEqual(resetRes.reason, 'not-writable');
+        assertEqual(backend.resetCalls, 0);
+    });
+
+    suite.test('enforces incomplete custom command guards while allowing removeBinding, updateCustomCommand, and deleteCustomCommand', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'WM', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
+        ];
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'close',
+            title: 'Close',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const unnamedCustom = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom0/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom0/`],
+            customName: '',
+            title: 'custom0',
+            command: 'ptyxis',
+            bindings: ['<Super>1'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+        const noCmdCustom = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom1/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom1/`],
+            customName: 'Draft',
+            title: 'Draft',
+            command: '',
+            bindings: ['<Super>2'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+        const completeCustom = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom2/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom2/`],
+            customName: 'Browser',
+            title: 'Browser',
+            command: 'firefox',
+            bindings: ['<Super>b'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+
+        assertEqual(KeybindingService.isCustomActionComplete(unnamedCustom), false);
+        assertEqual(KeybindingService.isCustomActionComplete(noCmdCustom), false);
+        assertEqual(KeybindingService.isCustomActionComplete(completeCustom), true);
+        assertEqual(KeybindingService.isCustomActionComplete(wmClose), false);
+        assertEqual(isCustomActionComplete(completeCustom), true);
+        assertEqual(isCustomActionComplete(unnamedCustom), false);
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose], error: null},
+            custom: {available: true, actions: [unnamedCustom, noCmdCustom, completeCustom], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        // addBinding and target reassignBinding fail with incomplete-custom-command
+        const addUnnamed = service.addBinding(unnamedCustom.id, '<Super>9');
+        assertEqual(addUnnamed.ok, false);
+        assertEqual(addUnnamed.reason, 'incomplete-custom-command');
+
+        const addNoCmd = service.addBinding(noCmdCustom.id, '<Super>9');
+        assertEqual(addNoCmd.ok, false);
+        assertEqual(addNoCmd.reason, 'incomplete-custom-command');
+
+        const reassignUnnamed = service.reassignBinding(unnamedCustom.id, '<Alt>F4');
+        assertEqual(reassignUnnamed.ok, false);
+        assertEqual(reassignUnnamed.reason, 'incomplete-custom-command');
+        assertDeepEqual([...service.getActionById(wmClose.id).bindings], ['<Alt>F4']);
+
+        // removeBinding still succeeds on incomplete custom entries
+        const removeUnnamed = service.removeBinding(unnamedCustom.id, '<Super>1');
+        assertEqual(removeUnnamed.ok, true);
+        assertDeepEqual([...service.getActionById(unnamedCustom.id).bindings], []);
+
+        // updateCustomCommand succeeds and unlocks addBinding
+        const fixed = service.updateCustomCommand(unnamedCustom.id, 'Terminal', 'ptyxis');
+        assertEqual(fixed.ok, true);
+        assertEqual(service.getActionById(unnamedCustom.id).customName, 'Terminal');
+        assertEqual(service.addBinding(unnamedCustom.id, '<Super>1').ok, true);
+
+        // deleteCustomCommand succeeds on incomplete custom entry
+        const deleted = service.deleteCustomCommand(noCmdCustom.id);
+        assertEqual(deleted.ok, true);
+        assertEqual(service.getActionById(noCmdCustom.id), undefined);
+    });
+
+    suite.test('updates and deletes custom commands with validation and collision checks', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'WM', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
+        ];
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'close',
+            title: 'Close',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const term = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom0/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom0/`],
+            customName: 'Terminal',
+            title: 'Terminal',
+            command: 'ptyxis',
+            bindings: ['<Super>t', '<Ctrl><Alt>t'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+        const files = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom2/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom2/`],
+            customName: 'Files',
+            title: 'Files',
+            command: 'nautilus',
+            bindings: ['<Super>e'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose], error: null},
+            custom: {available: true, actions: [term, files], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        // Rejects empty name or command
+        assertEqual(service.updateCustomCommand(term.id, '', 'ptyxis').reason, 'invalid-input');
+        assertEqual(service.updateCustomCommand(term.id, 'Terminal', '   ').reason, 'invalid-input');
+
+        // Rejects colliding with another existing custom command
+        const dupUpdate = service.updateCustomCommand(term.id, 'Files', 'nautilus');
+        assertEqual(dupUpdate.ok, false);
+        assertEqual(dupUpdate.reason, 'duplicate');
+
+        // Rejects non-custom / missing actions
+        assertEqual(service.updateCustomCommand(wmClose.id, 'X', 'x').reason, 'not-writable');
+        assertEqual(service.updateCustomCommand('missing:id', 'X', 'x').reason, 'not-found');
+
+        // Renames and updates command while preserving bindings and updating search index
+        const updated = service.updateCustomCommand(term.id, 'Dev Terminal', 'ptyxis --new-window');
+        assertEqual(updated.ok, true);
+        const reloadedTerm = service.getActionById(term.id);
+        assertEqual(reloadedTerm.customName, 'Dev Terminal');
+        assertEqual(reloadedTerm.command, 'ptyxis --new-window');
+        assertDeepEqual([...reloadedTerm.bindings], ['<Super>t', '<Ctrl><Alt>t']);
+        assertEqual(service.filterActions({query: 'ptyxis --new-window'}).length, 1);
+
+        // Saving the same (name, command) on the same action is not treated as a collision with itself
+        const sameIdentity = service.updateCustomCommand(term.id, 'Dev Terminal', 'ptyxis --new-window');
+        assertEqual(sameIdentity.ok, true);
+
+        // deleteCustomCommand rejects non-custom actions and deletes custom command
+        assertEqual(service.deleteCustomCommand(wmClose.id).reason, 'not-writable');
+        assertEqual(service.deleteCustomCommand('missing:id').reason, 'not-found');
+        const deleted = service.deleteCustomCommand(files.id);
+        assertEqual(deleted.ok, true);
+        assertEqual(service.getActionById(files.id), undefined);
+        assertEqual(deleted.snapshot.stats.customCommands, 1);
+    });
+
+    suite.test('reassigns bindings across all 4 multi and custom-multi combinations', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'WM', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
+        ];
+        const wmA = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'a',
+            title: 'WM A',
+            bindings: ['<Super>1'],
+            defaultBindings: ['<Super>1'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const wmB = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'b',
+            title: 'WM B',
+            bindings: ['<Super>2'],
+            defaultBindings: ['<Super>2'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const customA = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom0/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom0/`],
+            customName: 'Custom A',
+            title: 'Custom A',
+            command: 'cmd-a',
+            bindings: ['<Super>3'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+        const customB = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom1/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom1/`],
+            customName: 'Custom B',
+            title: 'Custom B',
+            command: 'cmd-b',
+            bindings: ['<Super>4'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmA, wmB], error: null},
+            custom: {available: true, actions: [customA, customB], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        // 1. multi -> multi (<Super>1 from wmA to wmB)
+        assertEqual(service.reassignBinding(wmB.id, '<Super>1').ok, true);
+        assertDeepEqual([...service.getActionById(wmA.id).bindings], []);
+        assertDeepEqual([...service.getActionById(wmB.id).bindings], ['<Super>2', '<Super>1']);
+
+        // 2. multi -> custom-multi (<Super>2 from wmB to customA)
+        assertEqual(service.reassignBinding(customA.id, '<Super>2').ok, true);
+        assertDeepEqual([...service.getActionById(wmB.id).bindings], ['<Super>1']);
+        assertDeepEqual([...service.getActionById(customA.id).bindings], ['<Super>3', '<Super>2']);
+
+        // 3. custom-multi -> multi (<Super>3 from customA to wmA)
+        assertEqual(service.reassignBinding(wmA.id, '<Super>3').ok, true);
+        assertDeepEqual([...service.getActionById(customA.id).bindings], ['<Super>2']);
+        assertDeepEqual([...service.getActionById(wmA.id).bindings], ['<Super>3']);
+
+        // 4. custom-multi -> custom-multi (<Super>4 from customB to customA)
+        assertEqual(service.reassignBinding(customA.id, '<Super>4').ok, true);
+        assertDeepEqual([...service.getActionById(customB.id).bindings], []);
+        assertDeepEqual([...service.getActionById(customA.id).bindings], ['<Super>2', '<Super>4']);
     });
 
     return suite;
