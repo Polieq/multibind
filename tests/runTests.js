@@ -2,6 +2,7 @@ import system from 'system';
 
 import {buildBackupCodecSuite} from './backupCodec.test.js';
 import {buildConflictDetectorSuite} from './conflictDetector.test.js';
+import {buildGSettingsBackendSuite} from './gsettingsBackend.test.js';
 import {buildKeybindingModelSuite} from './keybindingModel.test.js';
 import {buildKeybindingServiceSuite} from './keybindingService.test.js';
 
@@ -9,6 +10,7 @@ const suites = [
     buildKeybindingModelSuite(),
     buildConflictDetectorSuite(),
     buildBackupCodecSuite(),
+    buildGSettingsBackendSuite(),
     buildKeybindingServiceSuite(),
 ];
 

@@ -86,11 +86,11 @@ export const SCHEMA_CATALOG: readonly SchemaCatalogEntry[] = Object.freeze([
     Object.freeze({
         groupId: 'custom',
         title: 'Custom Shortcuts',
-        description: 'User-defined commands (GNOME schema supports one shortcut per entry)',
+        description: 'User-defined shell commands (supports multiple shortcuts via grouped GNOME entries)',
         schemaId: 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding',
         parentSchemaId: 'org.gnome.settings-daemon.plugins.media-keys',
         parentListKey: 'custom-keybindings',
         kind: 'relocatable-custom' as const,
-        defaultCapability: CAPABILITIES.SINGLE,
+        defaultCapability: CAPABILITIES.CUSTOM_MULTI,
     }),
 ]);

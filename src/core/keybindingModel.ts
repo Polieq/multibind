@@ -1,5 +1,6 @@
 export const CAPABILITIES = Object.freeze({
     MULTI: 'multi',
+    CUSTOM_MULTI: 'custom-multi',
     STATIC_READONLY: 'static-readonly',
     SINGLE: 'single',
 } as const);
@@ -12,6 +13,8 @@ export interface ActionRecordInput {
     groupTitle: string;
     key: string;
     path?: string | null;
+    customPaths?: readonly string[];
+    customName?: string | null;
     title?: string;
     description?: string;
     bindings?: readonly string[] | string;
@@ -28,6 +31,8 @@ export interface ActionRecord {
     readonly groupTitle: string;
     readonly key: string;
     readonly path: string | null;
+    readonly customPaths: readonly string[];
+    readonly customName: string | null;
     readonly title: string;
     readonly description: string;
     readonly bindings: readonly string[];
@@ -156,6 +161,8 @@ export function createActionRecord({
     groupTitle,
     key,
     path = null,
+    customPaths,
+    customName = null,
     title = '',
     description = '',
     bindings = [],
@@ -166,8 +173,22 @@ export function createActionRecord({
 }: ActionRecordInput): ActionRecord {
     const cleanBindings = sanitizeBindings(bindings);
     const cleanDefaults = sanitizeBindings(defaultBindings);
-    const id = path ? `${schemaId}:${path}:${key}` : `${schemaId}:${key}`;
-    const displayTitle = title && title.trim() !== '' ? title.trim() : humanizeKeyName(key);
+    const resolvedPaths = capability === CAPABILITIES.CUSTOM_MULTI
+        ? (customPaths ? [...customPaths] : (path ? [path] : []))
+        : (customPaths ? [...customPaths] : []);
+    const primaryPath = path ?? resolvedPaths[0] ?? null;
+    const normalizedCustomName = typeof customName === 'string' ? customName.trim() : null;
+    const id = primaryPath ? `${schemaId}:${primaryPath}:${key}` : `${schemaId}:${key}`;
+    const displayTitle =
+        title && title.trim() !== ''
+            ? title.trim()
+            : normalizedCustomName && normalizedCustomName !== ''
+                ? normalizedCustomName
+                : humanizeKeyName(key);
+    const isModified =
+        capability === CAPABILITIES.CUSTOM_MULTI
+            ? false
+            : !areBindingsEqual(cleanBindings, cleanDefaults);
 
     return Object.freeze({
         id,
@@ -175,7 +196,9 @@ export function createActionRecord({
         groupId,
         groupTitle,
         key,
-        path,
+        path: primaryPath,
+        customPaths: Object.freeze(resolvedPaths),
+        customName: normalizedCustomName,
         title: displayTitle,
         description: description ? description.trim() : '',
         bindings: Object.freeze(cleanBindings),
@@ -183,6 +206,6 @@ export function createActionRecord({
         capability,
         valueType,
         command,
-        isModified: !areBindingsEqual(cleanBindings, cleanDefaults),
+        isModified,
     });
 }

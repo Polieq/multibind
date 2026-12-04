@@ -80,5 +80,51 @@ export function buildKeybindingModelSuite() {
         assertEqual(record.isModified, true);
     });
 
+    suite.test('creates custom-multi ActionRecord with primary path, customPaths, and isModified false', () => {
+        assertEqual(CAPABILITIES.CUSTOM_MULTI, 'custom-multi');
+
+        const schemaId = 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding';
+        const record = createActionRecord({
+            schemaId,
+            groupId: 'custom',
+            groupTitle: 'Custom Shortcuts',
+            key: 'binding',
+            customPaths: ['/p/0/', '/p/1/'],
+            customName: 'Terminal',
+            command: 'ptyxis',
+            bindings: ['<Super>t', '<Ctrl><Alt>t'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+
+        assertEqual(record.path, '/p/0/');
+        assertDeepEqual([...record.customPaths], ['/p/0/', '/p/1/']);
+        assertEqual(record.customName, 'Terminal');
+        assertEqual(record.command, 'ptyxis');
+        assertEqual(record.isModified, false);
+        assertEqual(record.id, `${schemaId}:/p/0/:binding`);
+    });
+
+    suite.test('preserves empty customName distinctly from fallback display title', () => {
+        const schemaId = 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding';
+        const record = createActionRecord({
+            schemaId,
+            groupId: 'custom',
+            groupTitle: 'Custom Shortcuts',
+            key: 'binding',
+            customPaths: ['/p/0/'],
+            customName: '',
+            command: 'ptyxis',
+            bindings: ['<Super>t'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+
+        assertEqual(record.customName, '');
+        assertEqual(record.title, 'Binding');
+        assertEqual(record.path, '/p/0/');
+        assertEqual(record.isModified, false);
+    });
+
     return suite;
 }
