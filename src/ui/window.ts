@@ -1074,7 +1074,7 @@ function buildOverviewPage(
 
         if (state.status === 'granted') {
             inhibitRow.set_subtitle(
-                _('Allowed — MultiBind can capture shortcuts reserved by GNOME')
+                _('Allowed: MultiBind can capture shortcuts reserved by GNOME')
             );
             inhibitStatusLabel.set_label(_('Allowed'));
             inhibitStatusLabel.add_css_class('success');
@@ -1082,7 +1082,7 @@ function buildOverviewPage(
         } else if (state.status === 'denied') {
             inhibitRow.set_subtitle(
                 _(
-                    'Denied — GNOME blocks system shortcuts (such as Super combinations) during capture'
+                    'Denied: GNOME blocks system shortcuts (such as Super combinations) during capture'
                 )
             );
             inhibitStatusLabel.set_label(_('Denied'));
@@ -1092,7 +1092,7 @@ function buildOverviewPage(
         } else if (state.status === 'not-set') {
             inhibitRow.set_subtitle(
                 _(
-                    'Not requested yet — GNOME will ask for permission when capturing a shortcut'
+                    'Not requested yet: GNOME will ask for permission when capturing a shortcut'
                 )
             );
             inhibitStatusLabel.set_label(_('Not Set'));

@@ -566,26 +566,26 @@ msgstr "Проверка статуса разрешения GNOME…"
 msgid "Request Access…"
 msgstr "Запросить доступ…"
 
-msgid "Allowed — MultiBind can capture shortcuts reserved by GNOME"
-msgstr "Разрешено — MultiBind может захватывать комбинации, занятые GNOME"
+msgid "Allowed: MultiBind can capture shortcuts reserved by GNOME"
+msgstr "Разрешено: MultiBind может захватывать комбинации, занятые GNOME"
 
 msgid "Allowed"
 msgstr "Разрешено"
 
 msgid ""
-"Denied — GNOME blocks system shortcuts (such as Super combinations) during "
+"Denied: GNOME blocks system shortcuts (such as Super combinations) during "
 "capture"
 msgstr ""
-"Запрещено — GNOME блокирует системные комбинации (например, с клавишей "
+"Запрещено: GNOME блокирует системные комбинации (например, с клавишей "
 "Super) во время записи"
 
 msgid "Denied"
 msgstr "Запрещено"
 
 msgid ""
-"Not requested yet — GNOME will ask for permission when capturing a shortcut"
+"Not requested yet: GNOME will ask for permission when capturing a shortcut"
 msgstr ""
-"Ещё не запрашивалось — GNOME запросит разрешение при записи комбинации"
+"Ещё не запрашивалось: GNOME запросит разрешение при записи комбинации"
 
 msgid "Not Set"
 msgstr "Не задано"

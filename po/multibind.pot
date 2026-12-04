@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: multibind\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:51+0300\n"
+"POT-Creation-Date: 2026-12-05 01:01+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -648,7 +648,7 @@ msgid "Request Access…"
 msgstr ""
 
 #: src/ui/window.ts:1077
-msgid "Allowed — MultiBind can capture shortcuts reserved by GNOME"
+msgid "Allowed: MultiBind can capture shortcuts reserved by GNOME"
 msgstr ""
 
 #: src/ui/window.ts:1079
@@ -657,7 +657,7 @@ msgstr ""
 
 #: src/ui/window.ts:1085
 msgid ""
-"Denied — GNOME blocks system shortcuts (such as Super combinations) during "
+"Denied: GNOME blocks system shortcuts (such as Super combinations) during "
 "capture"
 msgstr ""
 
@@ -667,7 +667,7 @@ msgstr ""
 
 #: src/ui/window.ts:1095
 msgid ""
-"Not requested yet — GNOME will ask for permission when capturing a shortcut"
+"Not requested yet: GNOME will ask for permission when capturing a shortcut"
 msgstr ""
 
 #: src/ui/window.ts:1098

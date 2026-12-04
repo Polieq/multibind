@@ -562,26 +562,26 @@ msgstr "Vérification de l’autorisation GNOME…"
 msgid "Request Access…"
 msgstr "Demander l’accès…"
 
-msgid "Allowed — MultiBind can capture shortcuts reserved by GNOME"
-msgstr "Autorisé — MultiBind peut capturer les raccourcis réservés par GNOME"
+msgid "Allowed: MultiBind can capture shortcuts reserved by GNOME"
+msgstr "Autorisé : MultiBind peut capturer les raccourcis réservés par GNOME"
 
 msgid "Allowed"
 msgstr "Autorisé"
 
 msgid ""
-"Denied — GNOME blocks system shortcuts (such as Super combinations) during "
+"Denied: GNOME blocks system shortcuts (such as Super combinations) during "
 "capture"
 msgstr ""
-"Refusé — GNOME bloque les raccourcis système (comme les combinaisons avec "
+"Refusé : GNOME bloque les raccourcis système (comme les combinaisons avec "
 "Super) pendant la capture"
 
 msgid "Denied"
 msgstr "Refusé"
 
 msgid ""
-"Not requested yet — GNOME will ask for permission when capturing a shortcut"
+"Not requested yet: GNOME will ask for permission when capturing a shortcut"
 msgstr ""
-"Pas encore demandé — GNOME demandera l’autorisation lors de la capture d’un "
+"Pas encore demandé : GNOME demandera l’autorisation lors de la capture d’un "
 "raccourci"
 
 msgid "Not Set"

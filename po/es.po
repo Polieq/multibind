@@ -559,14 +559,14 @@ msgstr "Comprobando el estado del permiso de GNOME…"
 msgid "Request Access…"
 msgstr "Solicitar acceso…"
 
-msgid "Allowed — MultiBind can capture shortcuts reserved by GNOME"
+msgid "Allowed: MultiBind can capture shortcuts reserved by GNOME"
 msgstr "Permitido: MultiBind puede capturar atajos reservados por GNOME"
 
 msgid "Allowed"
 msgstr "Permitido"
 
 msgid ""
-"Denied — GNOME blocks system shortcuts (such as Super combinations) during "
+"Denied: GNOME blocks system shortcuts (such as Super combinations) during "
 "capture"
 msgstr ""
 "Denegado: GNOME bloquea los atajos del sistema (como las combinaciones con "
@@ -576,7 +576,7 @@ msgid "Denied"
 msgstr "Denegado"
 
 msgid ""
-"Not requested yet — GNOME will ask for permission when capturing a shortcut"
+"Not requested yet: GNOME will ask for permission when capturing a shortcut"
 msgstr ""
 "Aún no solicitado: GNOME pedirá permiso al capturar un atajo"
 

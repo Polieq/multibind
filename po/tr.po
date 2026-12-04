@@ -550,26 +550,26 @@ msgstr "GNOME izin durumu denetleniyor…"
 msgid "Request Access…"
 msgstr "Erişim İste…"
 
-msgid "Allowed — MultiBind can capture shortcuts reserved by GNOME"
-msgstr "İzin verildi — MultiBind, GNOME tarafından kullanılan kısayolları yakalayabilir"
+msgid "Allowed: MultiBind can capture shortcuts reserved by GNOME"
+msgstr "İzin verildi: MultiBind, GNOME tarafından kullanılan kısayolları yakalayabilir"
 
 msgid "Allowed"
 msgstr "İzin Verildi"
 
 msgid ""
-"Denied — GNOME blocks system shortcuts (such as Super combinations) during "
+"Denied: GNOME blocks system shortcuts (such as Super combinations) during "
 "capture"
 msgstr ""
-"Reddedildi — GNOME, yakalama sırasında sistem kısayollarını (ör. Super "
+"Reddedildi: GNOME, yakalama sırasında sistem kısayollarını (ör. Super "
 "bileşimlerini) engelliyor"
 
 msgid "Denied"
 msgstr "Reddedildi"
 
 msgid ""
-"Not requested yet — GNOME will ask for permission when capturing a shortcut"
+"Not requested yet: GNOME will ask for permission when capturing a shortcut"
 msgstr ""
-"Henüz istenmedi — kısayol yakalarken GNOME sizden izin isteyecektir"
+"Henüz istenmedi: kısayol yakalarken GNOME sizden izin isteyecektir"
 
 msgid "Not Set"
 msgstr "Ayarlanmadı"
