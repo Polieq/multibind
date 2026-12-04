@@ -6,13 +6,15 @@ GNOME's underlying GSettings schemas for window management, Mutter, GNOME Shell,
 
 ## Features
 
-- **Multi-binding for built-in GNOME actions:** Add, remove, and reset multiple alternative shortcuts for Window Management (`org.gnome.desktop.wm.keybindings`), Mutter (`org.gnome.mutter.keybindings`, `org.gnome.mutter.wayland.keybindings`), GNOME Shell (`org.gnome.shell.keybindings`), and editable Media & System Keys (`org.gnome.settings-daemon.plugins.media-keys`).
-- **Custom command management & multi-binding:** Create, edit, and delete custom shell commands (`org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`) and assign multiple shortcuts to the same command, grouped transparently inside MultiBind.
-- **Wayland-safe shortcut capture:** Interactive capture dialog using `Gtk.EventControllerKey` and `Gdk.Toplevel.inhibit_system_shortcuts()` so compositor-grabbed shortcuts (such as `<Super>` combinations) can be recorded reliably.
-- **Cross-schema conflict detection & resolution:** Detects shortcut collisions across all discovered schemas—including read-only `*-static` hardware keys and single-string Mutter bindings—with an interactive **Cancel / Keep Both / Reassign** warning dialog and a dedicated **Conflicts** view with one-click **Go to Action** navigation.
-- **Versioned JSON backup & restore:** Export and restore v2 JSON backups covering both built-in multi-binding actions and custom commands (backward-compatible with v1 backups), with a dry-run preview dialog before applying changes.
-- **Live GSettings sync:** Watches GSettings `changed` signals so external shortcut edits (e.g., from GNOME Settings or `gsettings`) update the UI automatically.
-- **Standalone desktop app:** Runs as a standard `multibind` GTK4/libadwaita application (`io.github.polieq.MultiBind`) with no GNOME Shell extension or background service.
+| Feature | Description |
+| --- | --- |
+| **Multi-binding for GNOME actions** | Add, remove, and reset multiple alternative shortcuts for Window Management, Mutter, Wayland Sessions, GNOME Shell, and editable Media & System Keys (`as` GSettings schemas). |
+| **Custom commands & multi-binding** | Create, edit, and delete custom shell commands and assign multiple shortcuts to the same command, grouped transparently inside MultiBind. |
+| **Wayland-safe shortcut capture** | Interactive capture dialog using `Gdk.Toplevel.inhibit_system_shortcuts()` so compositor-grabbed shortcuts (such as `<Super>` combinations) are recorded reliably. |
+| **Cross-schema conflict resolution** | Detects collisions across all discovered schemas—including read-only `*-static` hardware keys and single-string Mutter keys—with **Cancel / Keep Both / Reassign** prompts and a dedicated **Conflicts** view. |
+| **JSON backup & restore** | Export and restore versioned JSON backups covering both built-in actions and custom commands (backward-compatible with v1 backups), with a dry-run preview before applying changes. |
+| **Live GSettings sync** | Watches GSettings `changed` signals so external shortcut edits from GNOME Settings or `gsettings` refresh the UI automatically. |
+| **Standalone & localized** | Native GTK4/libadwaita desktop app (`multibind`) with no GNOME Shell extension or background daemon, localized in English, Spanish, French, Russian, and Turkish. |
 
 ## Installation & Building
 
