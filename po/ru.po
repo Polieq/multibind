@@ -61,8 +61,8 @@ msgstr ""
 "командам, обнаруживайте и устраняйте конфликты между схемами и экспортируйте "
 "или восстанавливайте версионированные резервные копии JSON."
 
-msgid "Poli"
-msgstr "Poli"
+msgid "Polieq"
+msgstr "Polieq"
 
 msgid ""
 "Standalone GTK4 and libadwaita release with multi-binding support for GNOME "

@@ -87,7 +87,7 @@ export async function main(argv: string[]): Promise<number> {
                 application_name: APP_NAME,
                 application_icon: APP_ID,
                 version: APP_VERSION,
-                developer_name: 'Poli',
+                developer_name: 'Polieq',
                 website: APP_URL,
                 issue_url: `${APP_URL}/issues`,
                 license_type: Gtk.License.GPL_3_0,

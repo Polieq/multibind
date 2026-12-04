@@ -59,8 +59,8 @@ msgstr ""
 "çakışmalarını algılayıp çözün ve sürümlendirilmiş JSON yedeklerini dışa "
 "aktarın veya geri yükleyin."
 
-msgid "Poli"
-msgstr "Poli"
+msgid "Polieq"
+msgstr "Polieq"
 
 msgid ""
 "Standalone GTK4 and libadwaita release with multi-binding support for GNOME "

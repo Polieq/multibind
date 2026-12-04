@@ -17,7 +17,7 @@
   </description>
 
   <developer id="io.github.polieq">
-    <name>Poli</name>
+    <name>Polieq</name>
   </developer>
 
   <launchable type="desktop-id">io.github.polieq.MultiBind.desktop</launchable>

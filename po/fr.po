@@ -60,8 +60,8 @@ msgstr ""
 "commandes personnalisées, détectez et résolvez les conflits entre schémas, "
 "et exportez ou restaurez des sauvegardes JSON versionnées."
 
-msgid "Poli"
-msgstr "Poli"
+msgid "Polieq"
+msgstr "Polieq"
 
 msgid ""
 "Standalone GTK4 and libadwaita release with multi-binding support for GNOME "

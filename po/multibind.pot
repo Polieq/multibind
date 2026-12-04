@@ -1,14 +1,14 @@
-# SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the multibind package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+# Translation template for MultiBind.
+# Copyright (C) 2026 Polieq
+# This file is distributed under the same license as the MultiBind package.
+# Polieq <https://github.com/Polieq/multibind>, 2026.
 #
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: multibind\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 01:01+0300\n"
+"Project-Id-Version: MultiBind 0.2.0\n"
+"Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
+"POT-Creation-Date: 2026-12-05 01:08+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -61,7 +61,7 @@ msgid ""
 msgstr ""
 
 #: data/io.github.polieq.MultiBind.metainfo.xml.in:20
-msgid "Poli"
+msgid "Polieq"
 msgstr ""
 
 #: data/io.github.polieq.MultiBind.metainfo.xml.in:34
