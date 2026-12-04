@@ -10,6 +10,7 @@ import {
     type Capability,
 } from '../core/keybindingModel.js';
 import {isCustomActionComplete} from '../core/keybindingService.js';
+import {_, format} from './i18n.js';
 
 export interface ActionRowCallbacks {
     onAdd?: (action: ActionRecord) => void;
@@ -39,9 +40,9 @@ function escapeMarkup(text: string): string {
 
 function capabilityBadgeText(capability: Capability): string | null {
     if (capability === CAPABILITIES.SINGLE)
-        return 'Single-binding only';
+        return _('Single-binding only');
     if (capability === CAPABILITIES.STATIC_READONLY)
-        return 'Static hardware binding';
+        return _('Static hardware binding');
     return null;
 }
 
@@ -54,10 +55,10 @@ function buildSubtitle(
     if (action.capability === CAPABILITIES.CUSTOM_MULTI) {
         const commandText = action.command?.trim()
             ? action.command.trim()
-            : 'Missing command';
+            : _('Missing command');
         subtitleParts.push(commandText);
         if (!action.customName?.trim())
-            subtitleParts.push('Missing name');
+            subtitleParts.push(_('Missing name'));
     } else {
         subtitleParts.push(`${action.schemaId} · ${action.key}`);
         const capText = capabilityBadgeText(action.capability);
@@ -69,7 +70,7 @@ function buildSubtitle(
         const names = conflicts
             .flatMap(c => c.conflictingActions.map(a => a.title))
             .slice(0, 2);
-        subtitleParts.push(`Conflict with ${names.join(', ')}`);
+        subtitleParts.push(format(_('Conflict with %s'), names.join(', ')));
     }
 
     return subtitleParts.join(' — ');
@@ -107,7 +108,7 @@ function createConflictIcon(conflicts: readonly ActionConflict[]): any {
     const conflictSummary = conflicts
         .map(c => `${c.accelerator}: ${c.conflictingActions.map(a => a.title).join(', ')}`)
         .join('\n');
-    warningIcon.set_tooltip_text(`Shortcut conflict:\n${conflictSummary}`);
+    warningIcon.set_tooltip_text(format(_('Shortcut conflict:\n%s'), conflictSummary));
     return warningIcon;
 }
 
@@ -133,7 +134,7 @@ function populateHeaderSuffix(
 
     if (action.bindings.length === 0) {
         const disabledLabel = new Gtk.Label({
-            label: 'Disabled',
+            label: _('Disabled'),
             valign: Gtk.Align.CENTER,
         });
         disabledLabel.add_css_class('dim-label');
@@ -141,7 +142,7 @@ function populateHeaderSuffix(
     } else {
         const firstShortcut = new Adw.ShortcutLabel({
             accelerator: action.bindings[0],
-            disabled_text: 'Disabled',
+            disabled_text: _('Disabled'),
             valign: Gtk.Align.CENTER,
         });
         suffixBox.append(firstShortcut);
@@ -175,7 +176,7 @@ function createBindingChildRow(
 
     const shortcutLabel = new Adw.ShortcutLabel({
         accelerator: accel,
-        disabled_text: 'Disabled',
+        disabled_text: _('Disabled'),
         valign: Gtk.Align.CENTER,
         margin_top: 6,
         margin_bottom: 6,
@@ -184,7 +185,7 @@ function createBindingChildRow(
 
     if (conflict) {
         const names = conflict.conflictingActions.map(a => a.title).join(', ');
-        childRow.set_subtitle(escapeMarkup(`Conflicts with ${names}`));
+        childRow.set_subtitle(escapeMarkup(format(_('Conflicts with %s'), names)));
         childRow.add_suffix(createConflictIcon([conflict]));
     }
 
@@ -192,7 +193,7 @@ function createBindingChildRow(
         const removeButton = new Gtk.Button({
             icon_name: 'list-remove-symbolic',
             valign: Gtk.Align.CENTER,
-            tooltip_text: 'Remove shortcut',
+            tooltip_text: _('Remove shortcut'),
         });
         removeButton.add_css_class('flat');
         removeButton.connect('clicked', () => {
@@ -230,7 +231,7 @@ function createControlsChildRow(
               });
 
     const addButton = new Gtk.Button({
-        label: 'Add Shortcut…',
+        label: _('Add Shortcut…'),
         valign: Gtk.Align.CENTER,
     });
     addButton.add_css_class('suggested-action');
@@ -244,7 +245,7 @@ function createControlsChildRow(
 
     if (isCustom) {
         const editButton = new Gtk.Button({
-            label: 'Edit Command…',
+            label: _('Edit Command…'),
             valign: Gtk.Align.CENTER,
         });
         editButton.connect('clicked', () => {
@@ -253,7 +254,7 @@ function createControlsChildRow(
         buttonBox.append(editButton);
 
         const deleteButton = new Gtk.Button({
-            label: 'Delete Command',
+            label: _('Delete Command'),
             valign: Gtk.Align.CENTER,
         });
         deleteButton.add_css_class('destructive-action');
@@ -269,13 +270,13 @@ function createControlsChildRow(
             addButton.set_sensitive(complete);
             addButton.set_tooltip_text(
                 complete
-                    ? 'Add an alternative shortcut'
-                    : 'Set a name and command before adding shortcuts'
+                    ? _('Add an alternative shortcut')
+                    : _('Set a name and command before adding shortcuts')
             );
         };
     } else {
         const resetButton = new Gtk.Button({
-            label: 'Reset to Default',
+            label: _('Reset to Default'),
             valign: Gtk.Align.CENTER,
         });
         resetButton.connect('clicked', () => {
@@ -289,8 +290,8 @@ function createControlsChildRow(
             resetButton.set_sensitive(action.isModified);
             resetButton.set_tooltip_text(
                 action.isModified
-                    ? 'Restore this action to its GSettings schema default'
-                    : 'Already using the GSettings schema default'
+                    ? _('Restore this action to its GSettings schema default')
+                    : _('Already using the GSettings schema default')
             );
         };
     }
@@ -401,7 +402,7 @@ export function createActionRowController(
 
         if (action.bindings.length === 0) {
             const emptyRow = new Adw.ActionRow({
-                title: 'No shortcuts assigned',
+                title: _('No shortcuts assigned'),
                 activatable: false,
             });
             emptyRow.add_css_class('dim-label');

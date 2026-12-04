@@ -2,7 +2,6 @@ import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio?version=2.0';
 import GLib from 'gi://GLib?version=2.0';
 import Gtk from 'gi://Gtk?version=4.0';
-import {gettext as _} from 'gettext';
 
 import {APP_NAME, SETTINGS_SCHEMA} from '../config.js';
 import {parseBackup, serializeBackup} from '../core/backupCodec.js';
@@ -25,6 +24,7 @@ import {
     type ConflictsPageController,
 } from './conflictsPage.js';
 import {openCustomCommandDialog} from './customCommandDialog.js';
+import {_, format, ngettext, translateGroupTitle} from './i18n.js';
 import {createScrollPreserver} from './scrollPreserver.js';
 import {openShortcutCaptureDialog} from './shortcutCaptureDialog.js';
 
@@ -88,7 +88,7 @@ function isDialogDismissed(err: any): boolean {
 
 function createJsonFileFilters(): {filters: any; defaultFilter: any} {
     const jsonFilter = new Gtk.FileFilter();
-    jsonFilter.set_name('JSON Backups (*.json)');
+    jsonFilter.set_name(_('JSON Backups (*.json)'));
     jsonFilter.add_suffix('json');
     jsonFilter.add_mime_type('application/json');
 
@@ -244,7 +244,7 @@ function buildCategories(snapshot: KeybindingSnapshot): CategoryOption[] {
         {id: 'conflicts', title: `${_('Conflicts')} (${snapshot.stats.affectedActions})`},
         ...snapshot.groups.map(g => ({
             id: g.groupId,
-            title: `${g.title} (${g.count})`,
+            title: `${translateGroupTitle(g.title)} (${g.count})`,
         })),
     ];
 }
@@ -386,7 +386,7 @@ function buildShortcutsPage(
                         const result = service.addBinding(action.id, accel);
                         handleMutationResult(
                             result,
-                            `Added shortcut to "${action.title}"`
+                            format(_('Added shortcut to "%s"'), action.title)
                         );
                         return;
                     }
@@ -401,13 +401,16 @@ function buildShortcutsPage(
                                 const result = service.addBinding(action.id, accel);
                                 handleMutationResult(
                                     result,
-                                    `Added shortcut to "${action.title}" (kept existing bindings)`
+                                    format(
+                                        _('Added shortcut to "%s" (kept existing bindings)'),
+                                        action.title
+                                    )
                                 );
                             } else if (decision === 'reassign') {
                                 const result = service.reassignBinding(action.id, accel);
                                 handleMutationResult(
                                     result,
-                                    `Reassigned shortcut to "${action.title}"`
+                                    format(_('Reassigned shortcut to "%s"'), action.title)
                                 );
                             }
                         },
@@ -423,7 +426,7 @@ function buildShortcutsPage(
             const result = service.resetAction(action.id);
             handleMutationResult(
                 result,
-                `Reset "${action.title}" to default`
+                format(_('Reset "%s" to default'), action.title)
             );
         },
         onEditCustom: (action: ActionRecord) => {
@@ -444,8 +447,16 @@ function buildShortcutsPage(
 
             const body =
                 action.bindings.length > 0
-                    ? `Delete "${action.title}" and remove its ${action.bindings.length} assigned shortcut(s) from GNOME settings?`
-                    : `Delete "${action.title}" from GNOME settings?`;
+                    ? format(
+                          ngettext(
+                              'Delete "%1$s" and remove its %2$d assigned shortcut from GNOME settings?',
+                              'Delete "%1$s" and remove its %2$d assigned shortcuts from GNOME settings?',
+                              action.bindings.length
+                          ),
+                          action.title,
+                          action.bindings.length
+                      )
+                    : format(_('Delete "%s" from GNOME settings?'), action.title);
 
             const confirmDialog = new Adw.AlertDialog({
                 heading: _('Delete Custom Command?'),
@@ -467,7 +478,7 @@ function buildShortcutsPage(
                 const result = service.deleteCustomCommand(action.id);
                 handleMutationResult(
                     result,
-                    `Deleted custom command "${action.title}"`
+                    format(_('Deleted custom command "%s"'), action.title)
                 );
             });
             confirmDialog.connect('closed', () => {
@@ -554,7 +565,14 @@ function buildShortcutsPage(
             const nextDescription = escapeMarkup(
                 actions.length === 0
                     ? _('No matching shortcuts.')
-                    : `${actions.length} discovered actions`
+                    : format(
+                          ngettext(
+                              '%d discovered action',
+                              '%d discovered actions',
+                              actions.length
+                          ),
+                          actions.length
+                      )
             );
             if (nextDescription !== lastListDescription) {
                 lastListDescription = nextDescription;
@@ -714,7 +732,7 @@ function startExportBackup(
             setBusy(false);
             if (!isDialogDismissed(err) && !isClosed()) {
                 const msg = err instanceof Error ? err.message : String(err);
-                showToast(`Export failed: ${msg}`);
+                showToast(format(_('Export failed: %s'), msg));
             }
             return;
         }
@@ -740,11 +758,11 @@ function startExportBackup(
                 try {
                     file.replace_contents_finish(writeRes);
                     const name = file.get_basename() ?? 'backup.json';
-                    showToast(`Exported shortcuts backup to ${name}`);
+                    showToast(format(_('Exported shortcuts backup to %s'), name));
                 } catch (err) {
                     if (!isDialogDismissed(err)) {
                         const msg = err instanceof Error ? err.message : String(err);
-                        showToast(`Failed to write backup: ${msg}`);
+                        showToast(format(_('Failed to write backup: %s'), msg));
                     }
                 }
             }
@@ -781,7 +799,7 @@ function startImportBackup(
             setBusy(false);
             if (!isDialogDismissed(err) && !isClosed()) {
                 const msg = err instanceof Error ? err.message : String(err);
-                showToast(`Import failed: ${msg}`);
+                showToast(format(_('Import failed: %s'), msg));
             }
             return;
         }
@@ -805,7 +823,7 @@ function startImportBackup(
                 setBusy(false);
                 if (!isDialogDismissed(err)) {
                     const msg = err instanceof Error ? err.message : String(err);
-                    showToast(`Failed to read backup file: ${msg}`);
+                    showToast(format(_('Failed to read backup file: %s'), msg));
                 }
                 return;
             }
@@ -828,22 +846,65 @@ function startImportBackup(
             if (totalUpdates === 0) {
                 setBusy(false);
                 showToast(
-                    `Backup matches current shortcuts (${totalUnchanged} unchanged, ${plan.skipped.length} skipped)`
+                    format(
+                        _(
+                            'Backup matches current shortcuts (%1$d unchanged, %2$d skipped)'
+                        ),
+                        totalUnchanged,
+                        plan.skipped.length
+                    )
                 );
                 return;
             }
 
             const summaryParts: string[] = [];
-            if (plan.changes.length > 0)
-                summaryParts.push(`${plan.changes.length} built-in shortcut action(s) updated`);
-            if (plan.customCreates.length > 0)
-                summaryParts.push(`${plan.customCreates.length} custom command(s) created`);
-            if (plan.customUpdates.length > 0)
-                summaryParts.push(`${plan.customUpdates.length} custom command(s) updated`);
+            if (plan.changes.length > 0) {
+                summaryParts.push(
+                    format(
+                        ngettext(
+                            '%d built-in shortcut action updated',
+                            '%d built-in shortcut actions updated',
+                            plan.changes.length
+                        ),
+                        plan.changes.length
+                    )
+                );
+            }
+            if (plan.customCreates.length > 0) {
+                summaryParts.push(
+                    format(
+                        ngettext(
+                            '%d custom command created',
+                            '%d custom commands created',
+                            plan.customCreates.length
+                        ),
+                        plan.customCreates.length
+                    )
+                );
+            }
+            if (plan.customUpdates.length > 0) {
+                summaryParts.push(
+                    format(
+                        ngettext(
+                            '%d custom command updated',
+                            '%d custom commands updated',
+                            plan.customUpdates.length
+                        ),
+                        plan.customUpdates.length
+                    )
+                );
+            }
 
             const confirmDialog = new Adw.AlertDialog({
                 heading: _('Import Shortcuts Backup?'),
-                body: `This backup will apply: ${summaryParts.join(', ')}. ${totalUnchanged} entry(ies) already match and ${plan.skipped.length} unavailable or read-only entry(ies) will be skipped.`,
+                body: format(
+                    _(
+                        'This backup will apply: %1$s. %2$d already match and %3$d unavailable or read-only will be skipped.'
+                    ),
+                    summaryParts.join(', '),
+                    totalUnchanged,
+                    plan.skipped.length
+                ),
                 body_use_markup: false,
             });
             confirmDialog.add_response('cancel', _('Cancel'));
@@ -863,21 +924,33 @@ function startImportBackup(
 
                 const resultParts: string[] = [];
                 if (result.applied > 0)
-                    resultParts.push(`${result.applied} built-in updated`);
+                    resultParts.push(format(_('%d built-in updated'), result.applied));
                 if (result.customCreated > 0)
-                    resultParts.push(`${result.customCreated} custom created`);
+                    resultParts.push(format(_('%d custom created'), result.customCreated));
                 if (result.customUpdated > 0)
-                    resultParts.push(`${result.customUpdated} custom updated`);
+                    resultParts.push(format(_('%d custom updated'), result.customUpdated));
                 const appliedSummary =
-                    resultParts.length > 0 ? resultParts.join(', ') : '0 changes';
+                    resultParts.length > 0 ? resultParts.join(', ') : _('0 changes');
 
                 if (result.ok) {
                     showToast(
-                        `Imported backup: ${appliedSummary} (${result.skipped} skipped)`
+                        format(
+                            _('Imported backup: %1$s (%2$d skipped)'),
+                            appliedSummary,
+                            result.skipped
+                        )
                     );
                 } else {
                     showToast(
-                        `Imported backup (${appliedSummary}) with ${result.errors.length} error(s)`
+                        format(
+                            ngettext(
+                                'Imported backup (%1$s) with %2$d error',
+                                'Imported backup (%1$s) with %2$d errors',
+                                result.errors.length
+                            ),
+                            appliedSummary,
+                            result.errors.length
+                        )
                     );
                 }
             });
@@ -1138,7 +1211,7 @@ export function createMainWindow(app: any, options: MainWindowOptions = {}): any
             const result = service.removeBinding(action.id, accel);
             handleMutationResult(
                 result,
-                `Removed shortcut from "${action.title}"`
+                format(_('Removed shortcut from "%s"'), action.title)
             );
         },
     });

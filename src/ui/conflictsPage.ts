@@ -9,6 +9,7 @@ import {
 } from '../core/keybindingModel.js';
 import type {KeybindingSnapshot} from '../core/keybindingService.js';
 import {createScrollPreserver} from './scrollPreserver.js';
+import {_, format, ngettext, translateGroupTitle} from './i18n.js';
 
 export interface ConflictsPageCallbacks {
     onNavigateToAction: (action: ActionRecord) => void;
@@ -35,9 +36,9 @@ function findMatchingBinding(action: ActionRecord, normalizedTarget: string): st
 
 function capabilityNote(action: ActionRecord): string | null {
     if (action.capability === CAPABILITIES.STATIC_READONLY)
-        return 'Static hardware binding';
+        return _('Static hardware binding');
     if (action.capability === CAPABILITIES.SINGLE)
-        return 'Single-binding only';
+        return _('Single-binding only');
     return null;
 }
 
@@ -51,7 +52,7 @@ export function createConflictsPage(
     callbacks: ConflictsPageCallbacks
 ): ConflictsPageController {
     const page = new Adw.PreferencesPage({
-        title: 'Conflicts',
+        title: _('Conflicts'),
         icon_name: 'dialog-warning-symbolic',
     });
 
@@ -80,18 +81,35 @@ export function createConflictsPage(
             const emptyGroup = new Adw.PreferencesGroup();
             const statusPage = new Adw.StatusPage({
                 icon_name: 'emblem-ok-symbolic',
-                title: 'No Shortcut Conflicts',
-                description:
-                    'Every assigned keyboard shortcut is unique across all discovered GNOME schemas.',
+                title: _('No Shortcut Conflicts'),
+                description: _(
+                    'Every assigned keyboard shortcut is unique across all discovered GNOME schemas.'
+                ),
             });
             emptyGroup.add(statusPage);
             addGroup(emptyGroup);
             return;
         }
 
+        const totalAccels = snapshot.conflicts.totalConflictingAccelerators;
+        const totalActions = snapshot.conflicts.totalAffectedActions;
+        const shortcutCountText = format(
+            ngettext('%d conflicting shortcut', '%d conflicting shortcuts', totalAccels),
+            totalAccels
+        );
+        const actionCountText = format(
+            ngettext('%d action', '%d actions', totalActions),
+            totalActions
+        );
         const summaryGroup = new Adw.PreferencesGroup({
-            title: 'Active Shortcut Conflicts',
-            description: `${snapshot.conflicts.totalConflictingAccelerators} conflicting shortcut(s) across ${snapshot.conflicts.totalAffectedActions} action(s). Select any action to inspect and edit it in Shortcuts.`,
+            title: _('Active Shortcut Conflicts'),
+            description: format(
+                _(
+                    '%1$s across %2$s. Select any action to inspect and edit it in Shortcuts.'
+                ),
+                shortcutCountText,
+                actionCountText
+            ),
         });
         addGroup(summaryGroup);
 
@@ -102,7 +120,16 @@ export function createConflictsPage(
                     : normalizedAccel;
 
             const conflictGroup = new Adw.PreferencesGroup({
-                title: escapeMarkup(`${actions.length} actions share this shortcut`),
+                title: escapeMarkup(
+                    format(
+                        ngettext(
+                            '%d action shares this shortcut',
+                            '%d actions share this shortcut',
+                            actions.length
+                        ),
+                        actions.length
+                    )
+                ),
                 description: escapeMarkup(displayAccel),
             });
 
@@ -119,7 +146,9 @@ export function createConflictsPage(
                     action.capability === CAPABILITIES.CUSTOM_MULTI
                         ? action.command || action.path || action.key
                         : action.key;
-                const subtitleParts = [`${action.groupTitle} · ${locationLabel}`];
+                const subtitleParts = [
+                    `${translateGroupTitle(action.groupTitle)} · ${locationLabel}`,
+                ];
                 const note = capabilityNote(action);
                 if (note)
                     subtitleParts.push(note);
@@ -143,7 +172,7 @@ export function createConflictsPage(
                     const removeButton = new Gtk.Button({
                         icon_name: 'list-remove-symbolic',
                         valign: Gtk.Align.CENTER,
-                        tooltip_text: 'Remove conflicting shortcut from this action',
+                        tooltip_text: _('Remove conflicting shortcut from this action'),
                     });
                     removeButton.add_css_class('flat');
                     removeButton.connect('clicked', () => {
@@ -155,7 +184,7 @@ export function createConflictsPage(
                 const jumpButton = new Gtk.Button({
                     icon_name: 'go-next-symbolic',
                     valign: Gtk.Align.CENTER,
-                    tooltip_text: 'Go to action in Shortcuts',
+                    tooltip_text: _('Go to action in Shortcuts'),
                 });
                 jumpButton.add_css_class('flat');
                 jumpButton.connect('clicked', () => {

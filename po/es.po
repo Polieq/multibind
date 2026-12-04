@@ -1,0 +1,766 @@
+# Spanish translation for MultiBind.
+# Copyright (C) 2026 MultiBind Contributors
+# This file is distributed under the same license as the multibind package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: multibind 0.2.0\n"
+"Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
+"POT-Creation-Date: 2026-12-04 21:57+0300\n"
+"PO-Revision-Date: 2026-12-04 22:00+0300\n"
+"Last-Translator: MultiBind Contributors\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: data/io.github.polieq.MultiBind.desktop.in:2
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:7
+msgid "MultiBind"
+msgstr "MultiBind"
+
+#: data/io.github.polieq.MultiBind.desktop.in:3
+msgid ""
+"Manage multiple keyboard shortcuts for GNOME actions and custom commands"
+msgstr ""
+"Gestione múltiples atajos de teclado para acciones de GNOME y comandos "
+"personalizados"
+
+#: data/io.github.polieq.MultiBind.desktop.in:10
+msgid "keyboard;shortcuts;keybindings;hotkeys;custom;"
+msgstr "teclado;atajos;combinaciones;teclas rápidas;personalizados;"
+
+#: data/io.github.polieq.MultiBind.gschema.xml:6 src/ui/window.ts:989
+msgid "Show static hardware bindings"
+msgstr "Mostrar asignaciones estáticas de hardware"
+
+#: data/io.github.polieq.MultiBind.gschema.xml:7
+msgid ""
+"Include read-only static media key bindings in the shortcut inspector for "
+"conflict visibility."
+msgstr ""
+"Incluir las asignaciones estáticas de solo lectura de teclas multimedia en "
+"el inspector de atajos para detectar conflictos."
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:8
+msgid "Manage multiple keyboard shortcuts for GNOME"
+msgstr "Gestione múltiples atajos de teclado para GNOME"
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:11
+msgid ""
+"MultiBind is a native GTK4 and libadwaita application for inspecting and "
+"managing multiple alternative keyboard shortcuts per GNOME action and custom "
+"command."
+msgstr ""
+"MultiBind es una aplicación nativa en GTK4 y libadwaita para inspeccionar y "
+"gestionar múltiples atajos de teclado alternativos por acción de GNOME y "
+"comando personalizado."
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:14
+msgid ""
+"Assign multiple shortcuts to built-in GNOME window manager, shell, and media-"
+"key actions as well as custom commands, detect and resolve cross-schema "
+"shortcut conflicts, and export or restore versioned JSON backups."
+msgstr ""
+"Asigne múltiples atajos a las acciones integradas del gestor de ventanas, "
+"shell y teclas multimedia de GNOME, así como a comandos personalizados, "
+"detecte y resuelva conflictos de atajos entre esquemas y exporte o restaure "
+"copias de seguridad JSON versionadas."
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:20
+msgid "Poli"
+msgstr "Poli"
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:34
+msgid ""
+"Standalone GTK4 and libadwaita release with multi-binding support for GNOME "
+"actions and custom commands, cross-schema conflict resolution, and JSON "
+"backup and restore."
+msgstr ""
+"Versión independiente en GTK4 y libadwaita con soporte de múltiples atajos "
+"para acciones de GNOME y comandos personalizados, resolución de conflictos "
+"entre esquemas y copia de seguridad y restauración en JSON."
+
+#: src/main.ts:95
+msgid ""
+"Inspect and manage multiple alternative keyboard shortcuts for GNOME actions "
+"and custom commands."
+msgstr ""
+"Inspeccione y gestione múltiples atajos de teclado alternativos para "
+"acciones de GNOME y comandos personalizados."
+
+#: src/ui/actionRow.ts:43 src/ui/conflictsPage.ts:41
+msgid "Single-binding only"
+msgstr "Solo una asignación"
+
+#: src/ui/actionRow.ts:45 src/ui/conflictsPage.ts:39
+msgid "Static hardware binding"
+msgstr "Asignación estática de hardware"
+
+#: src/ui/actionRow.ts:58
+msgid "Missing command"
+msgstr "Falta el comando"
+
+#: src/ui/actionRow.ts:61
+msgid "Missing name"
+msgstr "Falta el nombre"
+
+#: src/ui/actionRow.ts:73
+#, javascript-format
+msgid "Conflict with %s"
+msgstr "Conflicto con %s"
+
+#: src/ui/actionRow.ts:111
+#, javascript-format
+msgid ""
+"Shortcut conflict:\n"
+"%s"
+msgstr ""
+"Conflicto de atajo:\n"
+"%s"
+
+#: src/ui/actionRow.ts:137 src/ui/actionRow.ts:145 src/ui/actionRow.ts:179
+msgid "Disabled"
+msgstr "Desactivado"
+
+#: src/ui/actionRow.ts:188
+#, javascript-format
+msgid "Conflicts with %s"
+msgstr "Entra en conflicto con %s"
+
+#: src/ui/actionRow.ts:196
+msgid "Remove shortcut"
+msgstr "Quitar atajo"
+
+#: src/ui/actionRow.ts:234
+msgid "Add Shortcut…"
+msgstr "Añadir atajo…"
+
+#: src/ui/actionRow.ts:248
+msgid "Edit Command…"
+msgstr "Editar comando…"
+
+#: src/ui/actionRow.ts:257
+msgid "Delete Command"
+msgstr "Eliminar comando"
+
+#: src/ui/actionRow.ts:273
+msgid "Add an alternative shortcut"
+msgstr "Añadir un atajo alternativo"
+
+#: src/ui/actionRow.ts:274
+msgid "Set a name and command before adding shortcuts"
+msgstr "Establezca un nombre y un comando antes de añadir atajos"
+
+#: src/ui/actionRow.ts:279
+msgid "Reset to Default"
+msgstr "Restablecer valores predeterminados"
+
+#: src/ui/actionRow.ts:293
+msgid "Restore this action to its GSettings schema default"
+msgstr "Restaurar esta acción al valor predeterminado de su esquema GSettings"
+
+#: src/ui/actionRow.ts:294
+msgid "Already using the GSettings schema default"
+msgstr "Ya utiliza el valor predeterminado del esquema GSettings"
+
+#: src/ui/actionRow.ts:405
+msgid "No shortcuts assigned"
+msgstr "Sin atajos asignados"
+
+#: src/ui/conflictDialog.ts:29
+#, javascript-format
+msgid "%1$s (%2$s, static hardware binding)"
+msgstr "%1$s (%2$s, asignación estática de hardware)"
+
+#: src/ui/conflictDialog.ts:31
+#, javascript-format
+msgid "%1$s (%2$s, single-binding only)"
+msgstr "%1$s (%2$s, solo una asignación)"
+
+#: src/ui/conflictDialog.ts:32
+#, javascript-format
+msgid "%1$s (%2$s)"
+msgstr "%1$s (%2$s)"
+
+#: src/ui/conflictDialog.ts:59
+msgid "This shortcut is already assigned to:"
+msgstr "Este atajo ya está asignado a:"
+
+#: src/ui/conflictDialog.ts:68
+#, javascript-format
+msgid ""
+"Choose \"Reassign\" to move it to \"%s\", or \"Keep Both\" to leave all "
+"assignments active."
+msgstr ""
+"Elija «Reasignar» para moverlo a «%s», o «Mantener ambos» para dejar activas "
+"todas las asignaciones."
+
+#: src/ui/conflictDialog.ts:77
+#, javascript-format
+msgid ""
+"Choose \"Reassign\" to remove it from writable actions and add it to \"%s\" "
+"(read-only/single bindings will remain unchanged), or \"Keep Both\"."
+msgstr ""
+"Elija «Reasignar» para quitarlo de las acciones editables y añadirlo a «%s» "
+"(las asignaciones de solo lectura o únicas permanecerán sin cambios), o "
+"«Mantener ambos»."
+
+#: src/ui/conflictDialog.ts:85
+msgid ""
+"The conflicting binding is read-only or single-binding only and cannot be "
+"reassigned automatically. You can cancel or keep both."
+msgstr ""
+"La asignación en conflicto es de solo lectura o admite una sola combinación "
+"y no se puede reasignar automáticamente. Puede cancelar o mantener ambos."
+
+#: src/ui/conflictDialog.ts:91
+msgid "Shortcut Conflict Detected"
+msgstr "Conflicto de atajo detectado"
+
+#: src/ui/conflictDialog.ts:103 src/ui/customCommandDialog.ts:68
+#: src/ui/shortcutCaptureDialog.ts:112 src/ui/window.ts:466
+#: src/ui/window.ts:910
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: src/ui/conflictDialog.ts:104
+msgid "Keep Both"
+msgstr "Mantener ambos"
+
+#: src/ui/conflictDialog.ts:106
+msgid "Reassign"
+msgstr "Reasignar"
+
+#: src/ui/conflictsPage.ts:55 src/ui/window.ts:244 src/ui/window.ts:1221
+msgid "Conflicts"
+msgstr "Conflictos"
+
+#: src/ui/conflictsPage.ts:84
+msgid "No Shortcut Conflicts"
+msgstr "Sin conflictos de atajos"
+
+#: src/ui/conflictsPage.ts:86
+msgid ""
+"Every assigned keyboard shortcut is unique across all discovered GNOME "
+"schemas."
+msgstr ""
+"Cada atajo de teclado asignado es único en todos los esquemas de GNOME "
+"detectados."
+
+#: src/ui/conflictsPage.ts:97
+#, javascript-format
+msgid "%d conflicting shortcut"
+msgid_plural "%d conflicting shortcuts"
+msgstr[0] "%d atajo en conflicto"
+msgstr[1] "%d atajos en conflicto"
+
+#: src/ui/conflictsPage.ts:101
+#, javascript-format
+msgid "%d action"
+msgid_plural "%d actions"
+msgstr[0] "%d acción"
+msgstr[1] "%d acciones"
+
+#: src/ui/conflictsPage.ts:105
+msgid "Active Shortcut Conflicts"
+msgstr "Conflictos de atajos activos"
+
+#: src/ui/conflictsPage.ts:108
+#, javascript-format
+msgid ""
+"%1$s across %2$s. Select any action to inspect and edit it in Shortcuts."
+msgstr ""
+"%1$s en %2$s. Seleccione cualquier acción para inspeccionarla y editarla en "
+"Atajos."
+
+#: src/ui/conflictsPage.ts:126
+#, javascript-format
+msgid "%d action shares this shortcut"
+msgid_plural "%d actions share this shortcut"
+msgstr[0] "%d acción comparte este atajo"
+msgstr[1] "%d acciones comparten este atajo"
+
+#: src/ui/conflictsPage.ts:175
+msgid "Remove conflicting shortcut from this action"
+msgstr "Quitar el atajo en conflicto de esta acción"
+
+#: src/ui/conflictsPage.ts:187
+msgid "Go to action in Shortcuts"
+msgstr "Ir a la acción en Atajos"
+
+#: src/ui/customCommandDialog.ts:56 src/ui/customCommandDialog.ts:172
+msgid "New Custom Command"
+msgstr "Nuevo comando personalizado"
+
+#: src/ui/customCommandDialog.ts:56
+msgid "Edit Custom Command"
+msgstr "Editar comando personalizado"
+
+#: src/ui/customCommandDialog.ts:73
+msgid "Save"
+msgstr "Guardar"
+
+#: src/ui/customCommandDialog.ts:109
+msgid "Command Details"
+msgstr "Detalles del comando"
+
+#: src/ui/customCommandDialog.ts:113
+msgid "Name"
+msgstr "Nombre"
+
+#: src/ui/customCommandDialog.ts:120
+msgid "Command"
+msgstr "Comando"
+
+#: src/ui/customCommandDialog.ts:131
+msgid "Initial Shortcut (Optional)"
+msgstr "Atajo inicial (opcional)"
+
+#: src/ui/customCommandDialog.ts:135 src/ui/shortcutCaptureDialog.ts:50
+msgid "Shortcut"
+msgstr "Atajo"
+
+#: src/ui/customCommandDialog.ts:136
+msgid "Assign an initial shortcut now or add more later"
+msgstr "Asigne un atajo inicial ahora o añada más después"
+
+#: src/ui/customCommandDialog.ts:148
+msgid "None"
+msgstr "Ninguno"
+
+#: src/ui/customCommandDialog.ts:153
+msgid "Set Shortcut…"
+msgstr "Establecer atajo…"
+
+#: src/ui/customCommandDialog.ts:158
+msgid "Clear"
+msgstr "Limpiar"
+
+#: src/ui/customCommandDialog.ts:213
+msgid "Enter a name for the custom command."
+msgstr "Introduzca un nombre para el comando personalizado."
+
+#: src/ui/customCommandDialog.ts:219
+msgid "Enter a command to run."
+msgstr "Introduzca un comando para ejecutar."
+
+#: src/ui/customCommandDialog.ts:227
+msgid "Failed to update custom command."
+msgstr "No se pudo actualizar el comando personalizado."
+
+#: src/ui/customCommandDialog.ts:230
+#, javascript-format
+msgid "Updated custom command \"%s\""
+msgstr "Comando personalizado «%s» actualizado"
+
+#: src/ui/customCommandDialog.ts:237 src/ui/customCommandDialog.ts:260
+#: src/ui/customCommandDialog.ts:283
+msgid "Failed to create custom command."
+msgstr "No se pudo crear el comando personalizado."
+
+#: src/ui/customCommandDialog.ts:240 src/ui/customCommandDialog.ts:263
+#, javascript-format
+msgid "Created custom command \"%s\""
+msgstr "Comando personalizado «%s» creado"
+
+#: src/ui/customCommandDialog.ts:247
+#, javascript-format
+msgid "A custom command named \"%1$s\" with command \"%2$s\" already exists."
+msgstr "Ya existe un comando personalizado llamado «%1$s» con el comando «%2$s»."
+
+#: src/ui/customCommandDialog.ts:289
+#, javascript-format
+msgid "Created custom command \"%s\" and reassigned shortcut"
+msgstr "Comando personalizado «%s» creado y atajo reasignado"
+
+#: src/ui/customCommandDialog.ts:293
+#, javascript-format
+msgid "Created custom command \"%s\" (kept existing bindings)"
+msgstr ""
+"Comando personalizado «%s» creado (se conservaron las asignaciones "
+"existentes)"
+
+#: src/ui/i18n.ts:29
+msgid "Window Management"
+msgstr "Gestión de ventanas"
+
+#: src/ui/i18n.ts:30
+msgid "Mutter Compositor"
+msgstr "Compositor Mutter"
+
+#: src/ui/i18n.ts:31
+msgid "Wayland Sessions"
+msgstr "Sesiones de Wayland"
+
+#: src/ui/i18n.ts:32
+msgid "GNOME Shell"
+msgstr "GNOME Shell"
+
+#: src/ui/i18n.ts:33
+msgid "Media & System Keys"
+msgstr "Teclas multimedia y del sistema"
+
+#: src/ui/i18n.ts:34
+msgid "Mutter Single-Key Bindings"
+msgstr "Asignaciones únicas de Mutter"
+
+#: src/ui/i18n.ts:35
+msgid "Custom Shortcuts"
+msgstr "Atajos personalizados"
+
+#: src/ui/shortcutCaptureDialog.ts:54
+msgid "Add Shortcut"
+msgstr "Añadir atajo"
+
+#: src/ui/shortcutCaptureDialog.ts:54
+msgid "Set Shortcut"
+msgstr "Establecer atajo"
+
+#: src/ui/shortcutCaptureDialog.ts:92
+msgid ""
+"Press a key combination to add as an alternative shortcut, or press Esc to "
+"cancel."
+msgstr ""
+"Pulse una combinación de teclas para añadirla como atajo alternativo, o "
+"pulse Esc para cancelar."
+
+#: src/ui/shortcutCaptureDialog.ts:93
+msgid "Press a key combination to assign, or press Esc to cancel."
+msgstr "Pulse una combinación de teclas para asignarla, o pulse Esc para cancelar."
+
+#: src/ui/shortcutCaptureDialog.ts:260 src/ui/shortcutCaptureDialog.ts:277
+msgid "That key combination cannot be used as a GNOME shortcut."
+msgstr "Esa combinación de teclas no se puede usar como atajo de GNOME."
+
+#: src/ui/shortcutCaptureDialog.ts:266
+msgid "Unable to recognize that key combination."
+msgstr "No se pudo reconocer esa combinación de teclas."
+
+#: src/ui/shortcutCaptureDialog.ts:271
+msgid "Include a modifier key (Ctrl, Alt, Super, or Shift)."
+msgstr "Incluya una tecla modificadora (Ctrl, Alt, Super o Shift)."
+
+#: src/ui/shortcutCaptureDialog.ts:282
+msgid "This shortcut is already assigned to this action."
+msgstr "Este atajo ya está asignado a esta acción."
+
+#: src/ui/window.ts:91
+msgid "JSON Backups (*.json)"
+msgstr "Copias de seguridad JSON (*.json)"
+
+#: src/ui/window.ts:239
+msgid "All Shortcuts"
+msgstr "Todos los atajos"
+
+#: src/ui/window.ts:242
+msgid "Multiple Bindings"
+msgstr "Múltiples asignaciones"
+
+#: src/ui/window.ts:276 src/ui/window.ts:1195
+msgid "Shortcuts"
+msgstr "Atajos"
+
+#: src/ui/window.ts:283
+msgid "GNOME Keybindings"
+msgstr "Atajos de teclado de GNOME"
+
+#: src/ui/window.ts:285
+msgid ""
+"Inspect and edit multi-binding GNOME shortcuts and custom commands. Expand "
+"any editable action to add, remove, or edit shortcuts."
+msgstr ""
+"Inspeccione y edite atajos de GNOME con múltiples asignaciones y comandos "
+"personalizados. Despliegue cualquier acción editable para añadir, quitar o "
+"editar atajos."
+
+#: src/ui/window.ts:290
+msgid "New Custom Command…"
+msgstr "Nuevo comando personalizado…"
+
+#: src/ui/window.ts:311
+msgid "Category"
+msgstr "Categoría"
+
+#: src/ui/window.ts:317
+msgid "Filter by action, command, key, schema, or shortcut"
+msgstr "Filtrar por acción, comando, clave, esquema o atajo"
+
+#: src/ui/window.ts:389
+#, javascript-format
+msgid "Added shortcut to \"%s\""
+msgstr "Atajo añadido a «%s»"
+
+#: src/ui/window.ts:405
+#, javascript-format
+msgid "Added shortcut to \"%s\" (kept existing bindings)"
+msgstr "Atajo añadido a «%s» (se conservaron las asignaciones existentes)"
+
+#: src/ui/window.ts:413
+#, javascript-format
+msgid "Reassigned shortcut to \"%s\""
+msgstr "Atajo reasignado a «%s»"
+
+#: src/ui/window.ts:429
+#, javascript-format
+msgid "Reset \"%s\" to default"
+msgstr "Se restableció «%s» a su valor predeterminado"
+
+#: src/ui/window.ts:452
+#, javascript-format
+msgid ""
+"Delete \"%1$s\" and remove its %2$d assigned shortcut from GNOME settings?"
+msgid_plural ""
+"Delete \"%1$s\" and remove its %2$d assigned shortcuts from GNOME settings?"
+msgstr[0] ""
+"¿Eliminar «%1$s» y quitar su %2$d atajo asignado de la configuración de "
+"GNOME?"
+msgstr[1] ""
+"¿Eliminar «%1$s» y quitar sus %2$d atajos asignados de la configuración de "
+"GNOME?"
+
+#: src/ui/window.ts:459
+#, javascript-format
+msgid "Delete \"%s\" from GNOME settings?"
+msgstr "¿Eliminar «%s» de la configuración de GNOME?"
+
+#: src/ui/window.ts:462
+msgid "Delete Custom Command?"
+msgstr "¿Eliminar comando personalizado?"
+
+#: src/ui/window.ts:467
+msgid "Delete"
+msgstr "Eliminar"
+
+#: src/ui/window.ts:481
+#, javascript-format
+msgid "Deleted custom command \"%s\""
+msgstr "Comando personalizado «%s» eliminado"
+
+#: src/ui/window.ts:567
+msgid "No matching shortcuts."
+msgstr "No hay atajos coincidentes."
+
+#: src/ui/window.ts:570
+#, javascript-format
+msgid "%d discovered action"
+msgid_plural "%d discovered actions"
+msgstr[0] "%d acción detectada"
+msgstr[1] "%d acciones detectadas"
+
+#: src/ui/window.ts:721 src/ui/window.ts:1006
+msgid "Export Shortcuts Backup"
+msgstr "Exportar copia de seguridad de atajos"
+
+#: src/ui/window.ts:735
+#, javascript-format
+msgid "Export failed: %s"
+msgstr "Error al exportar: %s"
+
+#: src/ui/window.ts:761
+#, javascript-format
+msgid "Exported shortcuts backup to %s"
+msgstr "Copia de seguridad de atajos exportada a %s"
+
+#: src/ui/window.ts:765
+#, javascript-format
+msgid "Failed to write backup: %s"
+msgstr "No se pudo guardar la copia de seguridad: %s"
+
+#: src/ui/window.ts:789 src/ui/window.ts:1033
+msgid "Import Shortcuts Backup"
+msgstr "Importar copia de seguridad de atajos"
+
+#: src/ui/window.ts:802
+#, javascript-format
+msgid "Import failed: %s"
+msgstr "Error al importar: %s"
+
+#: src/ui/window.ts:826
+#, javascript-format
+msgid "Failed to read backup file: %s"
+msgstr "No se pudo leer el archivo de copia de seguridad: %s"
+
+#: src/ui/window.ts:851
+#, javascript-format
+msgid "Backup matches current shortcuts (%1$d unchanged, %2$d skipped)"
+msgstr ""
+"La copia de seguridad coincide con los atajos actuales (%1$d sin cambios, "
+"%2$d omitidos)"
+
+#: src/ui/window.ts:865
+#, javascript-format
+msgid "%d built-in shortcut action updated"
+msgid_plural "%d built-in shortcut actions updated"
+msgstr[0] "%d acción de atajo integrada actualizada"
+msgstr[1] "%d acciones de atajo integradas actualizadas"
+
+#: src/ui/window.ts:877
+#, javascript-format
+msgid "%d custom command created"
+msgid_plural "%d custom commands created"
+msgstr[0] "%d comando personalizado creado"
+msgstr[1] "%d comandos personalizados creados"
+
+#: src/ui/window.ts:889
+#, javascript-format
+msgid "%d custom command updated"
+msgid_plural "%d custom commands updated"
+msgstr[0] "%d comando personalizado actualizado"
+msgstr[1] "%d comandos personalizados actualizados"
+
+#: src/ui/window.ts:899
+msgid "Import Shortcuts Backup?"
+msgstr "¿Importar copia de seguridad de atajos?"
+
+#: src/ui/window.ts:902
+#, javascript-format
+msgid ""
+"This backup will apply: %1$s. %2$d already match and %3$d unavailable or "
+"read-only will be skipped."
+msgstr ""
+"Esta copia de seguridad aplicará: %1$s. %2$d ya coinciden y %3$d no "
+"disponibles o de solo lectura se omitirán."
+
+#: src/ui/window.ts:911
+msgid "Import"
+msgstr "Importar"
+
+#: src/ui/window.ts:927
+#, javascript-format
+msgid "%d built-in updated"
+msgstr "%d integrados actualizados"
+
+#: src/ui/window.ts:929
+#, javascript-format
+msgid "%d custom created"
+msgstr "%d personalizados creados"
+
+#: src/ui/window.ts:931
+#, javascript-format
+msgid "%d custom updated"
+msgstr "%d personalizados actualizados"
+
+#: src/ui/window.ts:933
+msgid "0 changes"
+msgstr "0 cambios"
+
+#: src/ui/window.ts:938
+#, javascript-format
+msgid "Imported backup: %1$s (%2$d skipped)"
+msgstr "Copia de seguridad importada: %1$s (%2$d omitidos)"
+
+#: src/ui/window.ts:947
+#, javascript-format
+msgid "Imported backup (%1$s) with %2$d error"
+msgid_plural "Imported backup (%1$s) with %2$d errors"
+msgstr[0] "Copia de seguridad importada (%1$s) con %2$d error"
+msgstr[1] "Copia de seguridad importada (%1$s) con %2$d errores"
+
+#: src/ui/window.ts:980 src/ui/window.ts:1244
+msgid "Overview"
+msgstr "Resumen"
+
+#: src/ui/window.ts:985
+msgid "Preferences"
+msgstr "Preferencias"
+
+#: src/ui/window.ts:990
+msgid "Include read-only media-keys *-static bindings for conflict visibility"
+msgstr ""
+"Incluir las asignaciones de solo lectura *-static de media-keys para ver "
+"conflictos"
+
+#: src/ui/window.ts:997
+msgid "Backup & Recovery"
+msgstr "Copia de seguridad y recuperación"
+
+#: src/ui/window.ts:1000
+msgid ""
+"Export or restore all multi-binding GNOME shortcuts and custom commands as "
+"JSON before making bulk changes."
+msgstr ""
+"Exporte o restaure todos los atajos de GNOME con múltiples asignaciones y "
+"comandos personalizados en JSON antes de realizar cambios masivos."
+
+#: src/ui/window.ts:1008
+msgid ""
+"Save all multi-binding shortcuts and custom commands to a versioned JSON file"
+msgstr ""
+"Guardar todos los atajos con múltiples asignaciones y comandos "
+"personalizados en un archivo JSON versionado"
+
+#: src/ui/window.ts:1013
+msgid "Export…"
+msgstr "Exportar…"
+
+#: src/ui/window.ts:1035
+msgid ""
+"Preview and restore multi-binding shortcuts and custom commands from a JSON "
+"backup file"
+msgstr ""
+"Previsualizar y restaurar atajos con múltiples asignaciones y comandos "
+"personalizados desde un archivo de copia de seguridad JSON"
+
+#: src/ui/window.ts:1040
+msgid "Import…"
+msgstr "Importar…"
+
+#: src/ui/window.ts:1062
+msgid "Discovery Summary"
+msgstr "Resumen de detección"
+
+#: src/ui/window.ts:1063
+msgid "Live snapshot from installed GNOME GSettings schemas"
+msgstr "Estado actual de los esquemas GSettings de GNOME instalados"
+
+#: src/ui/window.ts:1080
+msgid "Total discovered actions"
+msgstr "Total de acciones detectadas"
+
+#: src/ui/window.ts:1084
+msgid "Multi-binding capable (as)"
+msgstr "Compatibles con múltiples asignaciones (as)"
+
+#: src/ui/window.ts:1088
+msgid "Custom commands"
+msgstr "Comandos personalizados"
+
+#: src/ui/window.ts:1092
+msgid "Static hardware bindings"
+msgstr "Asignaciones estáticas de hardware"
+
+#: src/ui/window.ts:1096
+msgid "Single-binding only (s)"
+msgstr "Solo una asignación (s)"
+
+#: src/ui/window.ts:1100
+msgid "Actions with 2+ bindings"
+msgstr "Acciones con 2 o más asignaciones"
+
+#: src/ui/window.ts:1104
+msgid "Conflicting accelerators"
+msgstr "Atajos en conflicto"
+
+#: src/ui/window.ts:1176
+msgid "Failed to update shortcut."
+msgstr "No se pudo actualizar el atajo."
+
+#: src/ui/window.ts:1214
+#, javascript-format
+msgid "Removed shortcut from \"%s\""
+msgstr "Atajo quitado de «%s»"
+
+#: src/ui/window.ts:1268
+msgid "About MultiBind"
+msgstr "Acerca de MultiBind"
+
+#: src/ui/window.ts:1269
+msgid "Quit"
+msgstr "Salir"
+
+#: src/ui/window.ts:1274
+msgid "Main Menu"
+msgstr "Menú principal"

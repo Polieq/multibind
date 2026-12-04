@@ -39,9 +39,14 @@ declare module 'gi://Adw?version=1' {
 }
 
 declare module 'gettext' {
+    export const LocaleCategory: {
+        readonly ALL: number;
+    };
+    export function setlocale(category: number, locale: string): string | null;
     export function bindtextdomain(domainName: string, dirName: string): string;
     export function textdomain(domainName?: string): string;
     export function gettext(msgId: string): string;
+    export function ngettext(singular: string, plural: string, n: number): string;
 }
 
 declare module 'system' {

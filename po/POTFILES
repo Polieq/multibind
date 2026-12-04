@@ -4,6 +4,10 @@ data/io.github.polieq.MultiBind.desktop.in
 data/io.github.polieq.MultiBind.gschema.xml
 data/io.github.polieq.MultiBind.metainfo.xml.in
 src/main.ts
+src/ui/actionRow.ts
+src/ui/conflictDialog.ts
+src/ui/conflictsPage.ts
 src/ui/customCommandDialog.ts
+src/ui/i18n.ts
 src/ui/shortcutCaptureDialog.ts
 src/ui/window.ts

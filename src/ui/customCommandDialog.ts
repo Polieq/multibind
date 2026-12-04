@@ -1,10 +1,10 @@
 import Adw from 'gi://Adw?version=1';
 import Gtk from 'gi://Gtk?version=4.0';
-import {gettext as _} from 'gettext';
 
 import {CAPABILITIES, type ActionRecord} from '../core/keybindingModel.js';
 import type {KeybindingService, MutationResult} from '../core/keybindingService.js';
 import {openConflictWarningDialog} from './conflictDialog.js';
+import {_, format} from './i18n.js';
 import {openShortcutCaptureDialog} from './shortcutCaptureDialog.js';
 
 export type CustomCommandDialogMode = 'create' | 'edit';
@@ -227,7 +227,7 @@ export function openCustomCommandDialog({
                 showError(result.error ?? _('Failed to update custom command.'));
                 return;
             }
-            finishSuccess(result, `Updated custom command "${name}"`);
+            finishSuccess(result, format(_('Updated custom command "%s"'), name));
             return;
         }
 
@@ -237,13 +237,17 @@ export function openCustomCommandDialog({
                 showError(result.error ?? _('Failed to create custom command.'));
                 return;
             }
-            finishSuccess(result, `Created custom command "${name}"`);
+            finishSuccess(result, format(_('Created custom command "%s"'), name));
             return;
         }
 
         if (hasDuplicateCustomIdentity(service, name, command)) {
             showError(
-                `A custom command named "${name}" with command "${command}" already exists`
+                format(
+                    _('A custom command named "%1$s" with command "%2$s" already exists.'),
+                    name,
+                    command
+                )
             );
             return;
         }
@@ -256,7 +260,7 @@ export function openCustomCommandDialog({
                 showError(result.error ?? _('Failed to create custom command.'));
                 return;
             }
-            finishSuccess(result, `Created custom command "${name}"`);
+            finishSuccess(result, format(_('Created custom command "%s"'), name));
             return;
         }
 
@@ -281,8 +285,14 @@ export function openCustomCommandDialog({
                 }
 
                 const message = reassignConflicts
-                    ? `Created custom command "${name}" and reassigned shortcut`
-                    : `Created custom command "${name}" (kept existing bindings)`;
+                    ? format(
+                          _('Created custom command "%s" and reassigned shortcut'),
+                          name
+                      )
+                    : format(
+                          _('Created custom command "%s" (kept existing bindings)'),
+                          name
+                      );
                 finishSuccess(result, message);
             },
         });

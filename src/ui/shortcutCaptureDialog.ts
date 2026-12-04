@@ -109,7 +109,7 @@ export function openShortcutCaptureDialog({
     contentBox.append(statusLabel);
 
     const cancelButton = new Gtk.Button({
-        label: 'Cancel',
+        label: _('Cancel'),
         halign: Gtk.Align.CENTER,
         margin_top: 6,
     });
@@ -257,29 +257,29 @@ export function openShortcutCaptureDialog({
             }
 
             if (!Gtk.accelerator_valid(effectiveKeyval, mask)) {
-                showStatus('That key combination cannot be used as a GNOME shortcut.');
+                showStatus(_('That key combination cannot be used as a GNOME shortcut.'));
                 return true;
             }
 
             const accel: string = Gtk.accelerator_name(effectiveKeyval, mask);
             if (!accel) {
-                showStatus('Unable to recognize that key combination.');
+                showStatus(_('Unable to recognize that key combination.'));
                 return true;
             }
 
             if (mask === 0 && !isAllowedUnmodifiedKey(effectiveKeyval, accel)) {
-                showStatus('Include a modifier key (Ctrl, Alt, Super, or Shift).');
+                showStatus(_('Include a modifier key (Ctrl, Alt, Super, or Shift).'));
                 return true;
             }
 
             const normalized = normalizeAccelerator(accel);
             if (!normalized) {
-                showStatus('That key combination cannot be used as a GNOME shortcut.');
+                showStatus(_('That key combination cannot be used as a GNOME shortcut.'));
                 return true;
             }
 
             if (existingNormalized.has(normalized)) {
-                showStatus('This shortcut is already assigned to this action.');
+                showStatus(_('This shortcut is already assigned to this action.'));
                 return true;
             }
 

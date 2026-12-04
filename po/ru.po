@@ -1,0 +1,775 @@
+# Russian translation for MultiBind.
+# Copyright (C) 2026 MultiBind Contributors
+# This file is distributed under the same license as the multibind package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: multibind 0.2.0\n"
+"Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
+"POT-Creation-Date: 2026-12-04 21:57+0300\n"
+"PO-Revision-Date: 2026-12-04 22:00+0300\n"
+"Last-Translator: MultiBind Contributors\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+#: data/io.github.polieq.MultiBind.desktop.in:2
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:7
+msgid "MultiBind"
+msgstr "MultiBind"
+
+#: data/io.github.polieq.MultiBind.desktop.in:3
+msgid ""
+"Manage multiple keyboard shortcuts for GNOME actions and custom commands"
+msgstr ""
+"Управление несколькими комбинациями клавиш для действий GNOME и "
+"пользовательских команд"
+
+#: data/io.github.polieq.MultiBind.desktop.in:10
+msgid "keyboard;shortcuts;keybindings;hotkeys;custom;"
+msgstr "клавиатура;комбинации;горячие клавиши;сочетания;пользовательские;"
+
+#: data/io.github.polieq.MultiBind.gschema.xml:6 src/ui/window.ts:989
+msgid "Show static hardware bindings"
+msgstr "Показывать статические аппаратные привязки"
+
+#: data/io.github.polieq.MultiBind.gschema.xml:7
+msgid ""
+"Include read-only static media key bindings in the shortcut inspector for "
+"conflict visibility."
+msgstr ""
+"Включать доступные только для чтения статические привязки мультимедийных "
+"клавиш в инспектор комбинаций для выявления конфликтов."
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:8
+msgid "Manage multiple keyboard shortcuts for GNOME"
+msgstr "Управление несколькими комбинациями клавиш для GNOME"
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:11
+msgid ""
+"MultiBind is a native GTK4 and libadwaita application for inspecting and "
+"managing multiple alternative keyboard shortcuts per GNOME action and custom "
+"command."
+msgstr ""
+"MultiBind — это нативное приложение на GTK4 и libadwaita для просмотра и "
+"управления несколькими альтернативными комбинациями клавиш для действий "
+"GNOME и пользовательских команд."
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:14
+msgid ""
+"Assign multiple shortcuts to built-in GNOME window manager, shell, and media-"
+"key actions as well as custom commands, detect and resolve cross-schema "
+"shortcut conflicts, and export or restore versioned JSON backups."
+msgstr ""
+"Назначайте несколько комбинаций клавиш встроенным действиям оконного "
+"менеджера, оболочки и мультимедийных клавиш GNOME, а также пользовательским "
+"командам, обнаруживайте и устраняйте конфликты между схемами и экспортируйте "
+"или восстанавливайте версионированные резервные копии JSON."
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:20
+msgid "Poli"
+msgstr "Poli"
+
+#: data/io.github.polieq.MultiBind.metainfo.xml.in:34
+msgid ""
+"Standalone GTK4 and libadwaita release with multi-binding support for GNOME "
+"actions and custom commands, cross-schema conflict resolution, and JSON "
+"backup and restore."
+msgstr ""
+"Отдельное приложение на GTK4 и libadwaita с поддержкой множественных "
+"привязок для действий GNOME и пользовательских команд, разрешением "
+"конфликтов между схемами и резервным копированием/восстановлением в JSON."
+
+#: src/main.ts:95
+msgid ""
+"Inspect and manage multiple alternative keyboard shortcuts for GNOME actions "
+"and custom commands."
+msgstr ""
+"Просматривайте и управляйте несколькими альтернативными комбинациями клавиш "
+"для действий GNOME и пользовательских команд."
+
+#: src/ui/actionRow.ts:43 src/ui/conflictsPage.ts:41
+msgid "Single-binding only"
+msgstr "Только одна привязка"
+
+#: src/ui/actionRow.ts:45 src/ui/conflictsPage.ts:39
+msgid "Static hardware binding"
+msgstr "Статическая аппаратная привязка"
+
+#: src/ui/actionRow.ts:58
+msgid "Missing command"
+msgstr "Команда не указана"
+
+#: src/ui/actionRow.ts:61
+msgid "Missing name"
+msgstr "Название не указано"
+
+#: src/ui/actionRow.ts:73
+#, javascript-format
+msgid "Conflict with %s"
+msgstr "Конфликт с %s"
+
+#: src/ui/actionRow.ts:111
+#, javascript-format
+msgid ""
+"Shortcut conflict:\n"
+"%s"
+msgstr ""
+"Конфликт комбинаций клавиш:\n"
+"%s"
+
+#: src/ui/actionRow.ts:137 src/ui/actionRow.ts:145 src/ui/actionRow.ts:179
+msgid "Disabled"
+msgstr "Отключено"
+
+#: src/ui/actionRow.ts:188
+#, javascript-format
+msgid "Conflicts with %s"
+msgstr "Конфликтует с %s"
+
+#: src/ui/actionRow.ts:196
+msgid "Remove shortcut"
+msgstr "Удалить комбинацию"
+
+#: src/ui/actionRow.ts:234
+msgid "Add Shortcut…"
+msgstr "Добавить комбинацию…"
+
+#: src/ui/actionRow.ts:248
+msgid "Edit Command…"
+msgstr "Изменить команду…"
+
+#: src/ui/actionRow.ts:257
+msgid "Delete Command"
+msgstr "Удалить команду"
+
+#: src/ui/actionRow.ts:273
+msgid "Add an alternative shortcut"
+msgstr "Добавить альтернативную комбинацию клавиш"
+
+#: src/ui/actionRow.ts:274
+msgid "Set a name and command before adding shortcuts"
+msgstr "Укажите название и команду перед добавлением комбинаций клавиш"
+
+#: src/ui/actionRow.ts:279
+msgid "Reset to Default"
+msgstr "Сбросить по умолчанию"
+
+#: src/ui/actionRow.ts:293
+msgid "Restore this action to its GSettings schema default"
+msgstr "Восстановить значение схемы GSettings по умолчанию для этого действия"
+
+#: src/ui/actionRow.ts:294
+msgid "Already using the GSettings schema default"
+msgstr "Уже используется значение схемы GSettings по умолчанию"
+
+#: src/ui/actionRow.ts:405
+msgid "No shortcuts assigned"
+msgstr "Комбинации клавиш не назначены"
+
+#: src/ui/conflictDialog.ts:29
+#, javascript-format
+msgid "%1$s (%2$s, static hardware binding)"
+msgstr "%1$s (%2$s, статическая аппаратная привязка)"
+
+#: src/ui/conflictDialog.ts:31
+#, javascript-format
+msgid "%1$s (%2$s, single-binding only)"
+msgstr "%1$s (%2$s, только одна привязка)"
+
+#: src/ui/conflictDialog.ts:32
+#, javascript-format
+msgid "%1$s (%2$s)"
+msgstr "%1$s (%2$s)"
+
+#: src/ui/conflictDialog.ts:59
+msgid "This shortcut is already assigned to:"
+msgstr "Эта комбинация клавиш уже назначена для:"
+
+#: src/ui/conflictDialog.ts:68
+#, javascript-format
+msgid ""
+"Choose \"Reassign\" to move it to \"%s\", or \"Keep Both\" to leave all "
+"assignments active."
+msgstr ""
+"Выберите «Переназначить», чтобы перенести её на «%s», или «Оставить обе», "
+"чтобы сохранить все назначения активными."
+
+#: src/ui/conflictDialog.ts:77
+#, javascript-format
+msgid ""
+"Choose \"Reassign\" to remove it from writable actions and add it to \"%s\" "
+"(read-only/single bindings will remain unchanged), or \"Keep Both\"."
+msgstr ""
+"Выберите «Переназначить», чтобы удалить её из изменяемых действий и добавить "
+"к «%s» (привязки только для чтения и одиночные останутся без изменений), или "
+"«Оставить обе»."
+
+#: src/ui/conflictDialog.ts:85
+msgid ""
+"The conflicting binding is read-only or single-binding only and cannot be "
+"reassigned automatically. You can cancel or keep both."
+msgstr ""
+"Конфликтующая привязка доступна только для чтения или поддерживает только "
+"одну комбинацию и не может быть переназначена автоматически. Вы можете "
+"отменить или оставить обе."
+
+#: src/ui/conflictDialog.ts:91
+msgid "Shortcut Conflict Detected"
+msgstr "Обнаружен конфликт комбинаций клавиш"
+
+#: src/ui/conflictDialog.ts:103 src/ui/customCommandDialog.ts:68
+#: src/ui/shortcutCaptureDialog.ts:112 src/ui/window.ts:466
+#: src/ui/window.ts:910
+msgid "Cancel"
+msgstr "Отмена"
+
+#: src/ui/conflictDialog.ts:104
+msgid "Keep Both"
+msgstr "Оставить обе"
+
+#: src/ui/conflictDialog.ts:106
+msgid "Reassign"
+msgstr "Переназначить"
+
+#: src/ui/conflictsPage.ts:55 src/ui/window.ts:244 src/ui/window.ts:1221
+msgid "Conflicts"
+msgstr "Конфликты"
+
+#: src/ui/conflictsPage.ts:84
+msgid "No Shortcut Conflicts"
+msgstr "Конфликтов комбинаций нет"
+
+#: src/ui/conflictsPage.ts:86
+msgid ""
+"Every assigned keyboard shortcut is unique across all discovered GNOME "
+"schemas."
+msgstr ""
+"Каждая назначенная комбинация клавиш уникальна среди всех найденных схем "
+"GNOME."
+
+#: src/ui/conflictsPage.ts:97
+#, javascript-format
+msgid "%d conflicting shortcut"
+msgid_plural "%d conflicting shortcuts"
+msgstr[0] "%d конфликтующая комбинация"
+msgstr[1] "%d конфликтующие комбинации"
+msgstr[2] "%d конфликтующих комбинаций"
+
+#: src/ui/conflictsPage.ts:101
+#, javascript-format
+msgid "%d action"
+msgid_plural "%d actions"
+msgstr[0] "%d действии"
+msgstr[1] "%d действиях"
+msgstr[2] "%d действиях"
+
+#: src/ui/conflictsPage.ts:105
+msgid "Active Shortcut Conflicts"
+msgstr "Активные конфликты комбинаций"
+
+#: src/ui/conflictsPage.ts:108
+#, javascript-format
+msgid ""
+"%1$s across %2$s. Select any action to inspect and edit it in Shortcuts."
+msgstr ""
+"%1$s в %2$s. Выберите любое действие, чтобы просмотреть и изменить его на "
+"вкладке «Комбинации»."
+
+#: src/ui/conflictsPage.ts:126
+#, javascript-format
+msgid "%d action shares this shortcut"
+msgid_plural "%d actions share this shortcut"
+msgstr[0] "%d действие использует эту комбинацию"
+msgstr[1] "%d действия используют эту комбинацию"
+msgstr[2] "%d действий используют эту комбинацию"
+
+#: src/ui/conflictsPage.ts:175
+msgid "Remove conflicting shortcut from this action"
+msgstr "Удалить конфликтующую комбинацию из этого действия"
+
+#: src/ui/conflictsPage.ts:187
+msgid "Go to action in Shortcuts"
+msgstr "Перейти к действию в «Комбинациях»"
+
+#: src/ui/customCommandDialog.ts:56 src/ui/customCommandDialog.ts:172
+msgid "New Custom Command"
+msgstr "Новая пользовательская команда"
+
+#: src/ui/customCommandDialog.ts:56
+msgid "Edit Custom Command"
+msgstr "Изменить пользовательскую команду"
+
+#: src/ui/customCommandDialog.ts:73
+msgid "Save"
+msgstr "Сохранить"
+
+#: src/ui/customCommandDialog.ts:109
+msgid "Command Details"
+msgstr "Параметры команды"
+
+#: src/ui/customCommandDialog.ts:113
+msgid "Name"
+msgstr "Название"
+
+#: src/ui/customCommandDialog.ts:120
+msgid "Command"
+msgstr "Команда"
+
+#: src/ui/customCommandDialog.ts:131
+msgid "Initial Shortcut (Optional)"
+msgstr "Начальная комбинация (необязательно)"
+
+#: src/ui/customCommandDialog.ts:135 src/ui/shortcutCaptureDialog.ts:50
+msgid "Shortcut"
+msgstr "Комбинация"
+
+#: src/ui/customCommandDialog.ts:136
+msgid "Assign an initial shortcut now or add more later"
+msgstr "Назначьте начальную комбинацию сейчас или добавьте позже"
+
+#: src/ui/customCommandDialog.ts:148
+msgid "None"
+msgstr "Нет"
+
+#: src/ui/customCommandDialog.ts:153
+msgid "Set Shortcut…"
+msgstr "Задать комбинацию…"
+
+#: src/ui/customCommandDialog.ts:158
+msgid "Clear"
+msgstr "Очистить"
+
+#: src/ui/customCommandDialog.ts:213
+msgid "Enter a name for the custom command."
+msgstr "Введите название пользовательской команды."
+
+#: src/ui/customCommandDialog.ts:219
+msgid "Enter a command to run."
+msgstr "Введите команду для запуска."
+
+#: src/ui/customCommandDialog.ts:227
+msgid "Failed to update custom command."
+msgstr "Не удалось обновить пользовательскую команду."
+
+#: src/ui/customCommandDialog.ts:230
+#, javascript-format
+msgid "Updated custom command \"%s\""
+msgstr "Пользовательская команда «%s» обновлена"
+
+#: src/ui/customCommandDialog.ts:237 src/ui/customCommandDialog.ts:260
+#: src/ui/customCommandDialog.ts:283
+msgid "Failed to create custom command."
+msgstr "Не удалось создать пользовательскую команду."
+
+#: src/ui/customCommandDialog.ts:240 src/ui/customCommandDialog.ts:263
+#, javascript-format
+msgid "Created custom command \"%s\""
+msgstr "Создана пользовательская команда «%s»"
+
+#: src/ui/customCommandDialog.ts:247
+#, javascript-format
+msgid "A custom command named \"%1$s\" with command \"%2$s\" already exists."
+msgstr ""
+"Пользовательская команда с названием «%1$s» и командой «%2$s» уже существует."
+
+#: src/ui/customCommandDialog.ts:289
+#, javascript-format
+msgid "Created custom command \"%s\" and reassigned shortcut"
+msgstr "Создана пользовательская команда «%s» и переназначена комбинация"
+
+#: src/ui/customCommandDialog.ts:293
+#, javascript-format
+msgid "Created custom command \"%s\" (kept existing bindings)"
+msgstr "Создана пользовательская команда «%s» (прежние привязки сохранены)"
+
+#: src/ui/i18n.ts:29
+msgid "Window Management"
+msgstr "Управление окнами"
+
+#: src/ui/i18n.ts:30
+msgid "Mutter Compositor"
+msgstr "Композитор Mutter"
+
+#: src/ui/i18n.ts:31
+msgid "Wayland Sessions"
+msgstr "Сеансы Wayland"
+
+#: src/ui/i18n.ts:32
+msgid "GNOME Shell"
+msgstr "GNOME Shell"
+
+#: src/ui/i18n.ts:33
+msgid "Media & System Keys"
+msgstr "Мультимедийные и системные клавиши"
+
+#: src/ui/i18n.ts:34
+msgid "Mutter Single-Key Bindings"
+msgstr "Одиночные привязки Mutter"
+
+#: src/ui/i18n.ts:35
+msgid "Custom Shortcuts"
+msgstr "Пользовательские комбинации"
+
+#: src/ui/shortcutCaptureDialog.ts:54
+msgid "Add Shortcut"
+msgstr "Добавить комбинацию"
+
+#: src/ui/shortcutCaptureDialog.ts:54
+msgid "Set Shortcut"
+msgstr "Задать комбинацию"
+
+#: src/ui/shortcutCaptureDialog.ts:92
+msgid ""
+"Press a key combination to add as an alternative shortcut, or press Esc to "
+"cancel."
+msgstr ""
+"Нажмите комбинацию клавиш, чтобы добавить её как альтернативную, или нажмите "
+"Esc для отмены."
+
+#: src/ui/shortcutCaptureDialog.ts:93
+msgid "Press a key combination to assign, or press Esc to cancel."
+msgstr "Нажмите комбинацию клавиш для назначения или нажмите Esc для отмены."
+
+#: src/ui/shortcutCaptureDialog.ts:260 src/ui/shortcutCaptureDialog.ts:277
+msgid "That key combination cannot be used as a GNOME shortcut."
+msgstr "Эту комбинацию клавиш нельзя использовать как ярлык GNOME."
+
+#: src/ui/shortcutCaptureDialog.ts:266
+msgid "Unable to recognize that key combination."
+msgstr "Не удалось распознать эту комбинацию клавиш."
+
+#: src/ui/shortcutCaptureDialog.ts:271
+msgid "Include a modifier key (Ctrl, Alt, Super, or Shift)."
+msgstr "Добавьте клавишу-модификатор (Ctrl, Alt, Super или Shift)."
+
+#: src/ui/shortcutCaptureDialog.ts:282
+msgid "This shortcut is already assigned to this action."
+msgstr "Эта комбинация клавиш уже назначена данному действию."
+
+#: src/ui/window.ts:91
+msgid "JSON Backups (*.json)"
+msgstr "Резервные копии JSON (*.json)"
+
+#: src/ui/window.ts:239
+msgid "All Shortcuts"
+msgstr "Все комбинации"
+
+#: src/ui/window.ts:242
+msgid "Multiple Bindings"
+msgstr "Множественные привязки"
+
+#: src/ui/window.ts:276 src/ui/window.ts:1195
+msgid "Shortcuts"
+msgstr "Комбинации"
+
+#: src/ui/window.ts:283
+msgid "GNOME Keybindings"
+msgstr "Комбинации клавиш GNOME"
+
+#: src/ui/window.ts:285
+msgid ""
+"Inspect and edit multi-binding GNOME shortcuts and custom commands. Expand "
+"any editable action to add, remove, or edit shortcuts."
+msgstr ""
+"Просматривайте и редактируйте комбинации клавиш GNOME с множественными "
+"привязками и пользовательские команды. Раскройте любое изменяемое действие, "
+"чтобы добавить, удалить или изменить комбинации."
+
+#: src/ui/window.ts:290
+msgid "New Custom Command…"
+msgstr "Новая пользовательская команда…"
+
+#: src/ui/window.ts:311
+msgid "Category"
+msgstr "Категория"
+
+#: src/ui/window.ts:317
+msgid "Filter by action, command, key, schema, or shortcut"
+msgstr "Фильтр по действию, команде, ключу, схеме или комбинации"
+
+#: src/ui/window.ts:389
+#, javascript-format
+msgid "Added shortcut to \"%s\""
+msgstr "Комбинация добавлена к «%s»"
+
+#: src/ui/window.ts:405
+#, javascript-format
+msgid "Added shortcut to \"%s\" (kept existing bindings)"
+msgstr "Комбинация добавлена к «%s» (прежние привязки сохранены)"
+
+#: src/ui/window.ts:413
+#, javascript-format
+msgid "Reassigned shortcut to \"%s\""
+msgstr "Комбинация переназначена на «%s»"
+
+#: src/ui/window.ts:429
+#, javascript-format
+msgid "Reset \"%s\" to default"
+msgstr "Для «%s» восстановлены значения по умолчанию"
+
+#: src/ui/window.ts:452
+#, javascript-format
+msgid ""
+"Delete \"%1$s\" and remove its %2$d assigned shortcut from GNOME settings?"
+msgid_plural ""
+"Delete \"%1$s\" and remove its %2$d assigned shortcuts from GNOME settings?"
+msgstr[0] ""
+"Удалить «%1$s» и убрать %2$d назначенную ей комбинацию из настроек GNOME?"
+msgstr[1] ""
+"Удалить «%1$s» и убрать %2$d назначенные ей комбинации из настроек GNOME?"
+msgstr[2] ""
+"Удалить «%1$s» и убрать %2$d назначенных ей комбинаций из настроек GNOME?"
+
+#: src/ui/window.ts:459
+#, javascript-format
+msgid "Delete \"%s\" from GNOME settings?"
+msgstr "Удалить «%s» из настроек GNOME?"
+
+#: src/ui/window.ts:462
+msgid "Delete Custom Command?"
+msgstr "Удалить пользовательскую команду?"
+
+#: src/ui/window.ts:467
+msgid "Delete"
+msgstr "Удалить"
+
+#: src/ui/window.ts:481
+#, javascript-format
+msgid "Deleted custom command \"%s\""
+msgstr "Пользовательская команда «%s» удалена"
+
+#: src/ui/window.ts:567
+msgid "No matching shortcuts."
+msgstr "Подходящие комбинации не найдены."
+
+#: src/ui/window.ts:570
+#, javascript-format
+msgid "%d discovered action"
+msgid_plural "%d discovered actions"
+msgstr[0] "Найдено %d действие"
+msgstr[1] "Найдено %d действия"
+msgstr[2] "Найдено %d действий"
+
+#: src/ui/window.ts:721 src/ui/window.ts:1006
+msgid "Export Shortcuts Backup"
+msgstr "Экспорт резервной копии комбинаций"
+
+#: src/ui/window.ts:735
+#, javascript-format
+msgid "Export failed: %s"
+msgstr "Ошибка экспорта: %s"
+
+#: src/ui/window.ts:761
+#, javascript-format
+msgid "Exported shortcuts backup to %s"
+msgstr "Резервная копия комбинаций экспортирована в %s"
+
+#: src/ui/window.ts:765
+#, javascript-format
+msgid "Failed to write backup: %s"
+msgstr "Не удалось записать резервную копию: %s"
+
+#: src/ui/window.ts:789 src/ui/window.ts:1033
+msgid "Import Shortcuts Backup"
+msgstr "Импорт резервной копии комбинаций"
+
+#: src/ui/window.ts:802
+#, javascript-format
+msgid "Import failed: %s"
+msgstr "Ошибка импорта: %s"
+
+#: src/ui/window.ts:826
+#, javascript-format
+msgid "Failed to read backup file: %s"
+msgstr "Не удалось прочитать файл резервной копии: %s"
+
+#: src/ui/window.ts:851
+#, javascript-format
+msgid "Backup matches current shortcuts (%1$d unchanged, %2$d skipped)"
+msgstr ""
+"Резервная копия совпадает с текущими комбинациями (без изменений: %1$d, "
+"пропущено: %2$d)"
+
+#: src/ui/window.ts:865
+#, javascript-format
+msgid "%d built-in shortcut action updated"
+msgid_plural "%d built-in shortcut actions updated"
+msgstr[0] "обновлено %d встроенное действие"
+msgstr[1] "обновлено %d встроенных действия"
+msgstr[2] "обновлено %d встроенных действий"
+
+#: src/ui/window.ts:877
+#, javascript-format
+msgid "%d custom command created"
+msgid_plural "%d custom commands created"
+msgstr[0] "создана %d пользовательская команда"
+msgstr[1] "создано %d пользовательские команды"
+msgstr[2] "создано %d пользовательских команд"
+
+#: src/ui/window.ts:889
+#, javascript-format
+msgid "%d custom command updated"
+msgid_plural "%d custom commands updated"
+msgstr[0] "обновлена %d пользовательская команда"
+msgstr[1] "обновлено %d пользовательские команды"
+msgstr[2] "обновлено %d пользовательских команд"
+
+#: src/ui/window.ts:899
+msgid "Import Shortcuts Backup?"
+msgstr "Импортировать резервную копию комбинаций?"
+
+#: src/ui/window.ts:902
+#, javascript-format
+msgid ""
+"This backup will apply: %1$s. %2$d already match and %3$d unavailable or "
+"read-only will be skipped."
+msgstr ""
+"Эта резервная копия применит: %1$s. Уже совпадают: %2$d, будут пропущены как "
+"недоступные или только для чтения: %3$d."
+
+#: src/ui/window.ts:911
+msgid "Import"
+msgstr "Импортировать"
+
+#: src/ui/window.ts:927
+#, javascript-format
+msgid "%d built-in updated"
+msgstr "встроенных обновлено: %d"
+
+#: src/ui/window.ts:929
+#, javascript-format
+msgid "%d custom created"
+msgstr "пользовательских создано: %d"
+
+#: src/ui/window.ts:931
+#, javascript-format
+msgid "%d custom updated"
+msgstr "пользовательских обновлено: %d"
+
+#: src/ui/window.ts:933
+msgid "0 changes"
+msgstr "0 изменений"
+
+#: src/ui/window.ts:938
+#, javascript-format
+msgid "Imported backup: %1$s (%2$d skipped)"
+msgstr "Резервная копия импортирована: %1$s (пропущено: %2$d)"
+
+#: src/ui/window.ts:947
+#, javascript-format
+msgid "Imported backup (%1$s) with %2$d error"
+msgid_plural "Imported backup (%1$s) with %2$d errors"
+msgstr[0] "Резервная копия импортирована (%1$s) с %2$d ошибкой"
+msgstr[1] "Резервная копия импортирована (%1$s) с %2$d ошибками"
+msgstr[2] "Резервная копия импортирована (%1$s) с %2$d ошибками"
+
+#: src/ui/window.ts:980 src/ui/window.ts:1244
+msgid "Overview"
+msgstr "Обзор"
+
+#: src/ui/window.ts:985
+msgid "Preferences"
+msgstr "Настройки"
+
+#: src/ui/window.ts:990
+msgid "Include read-only media-keys *-static bindings for conflict visibility"
+msgstr ""
+"Включать привязки *-static из media-keys (только для чтения) для выявления "
+"конфликтов"
+
+#: src/ui/window.ts:997
+msgid "Backup & Recovery"
+msgstr "Резервное копирование и восстановление"
+
+#: src/ui/window.ts:1000
+msgid ""
+"Export or restore all multi-binding GNOME shortcuts and custom commands as "
+"JSON before making bulk changes."
+msgstr ""
+"Экспортируйте или восстановите все множественные комбинации клавиш GNOME и "
+"пользовательские команды в JSON перед массовыми изменениями."
+
+#: src/ui/window.ts:1008
+msgid ""
+"Save all multi-binding shortcuts and custom commands to a versioned JSON file"
+msgstr ""
+"Сохранить все множественные комбинации клавиш и пользовательские команды в "
+"версионированный файл JSON"
+
+#: src/ui/window.ts:1013
+msgid "Export…"
+msgstr "Экспорт…"
+
+#: src/ui/window.ts:1035
+msgid ""
+"Preview and restore multi-binding shortcuts and custom commands from a JSON "
+"backup file"
+msgstr ""
+"Предпросмотр и восстановление множественных комбинаций клавиш и "
+"пользовательских команд из файла резервной копии JSON"
+
+#: src/ui/window.ts:1040
+msgid "Import…"
+msgstr "Импорт…"
+
+#: src/ui/window.ts:1062
+msgid "Discovery Summary"
+msgstr "Сводка обнаружения"
+
+#: src/ui/window.ts:1063
+msgid "Live snapshot from installed GNOME GSettings schemas"
+msgstr "Актуальный снимок установленных схем GSettings GNOME"
+
+#: src/ui/window.ts:1080
+msgid "Total discovered actions"
+msgstr "Всего обнаружено действий"
+
+#: src/ui/window.ts:1084
+msgid "Multi-binding capable (as)"
+msgstr "С поддержкой нескольких привязок (as)"
+
+#: src/ui/window.ts:1088
+msgid "Custom commands"
+msgstr "Пользовательские команды"
+
+#: src/ui/window.ts:1092
+msgid "Static hardware bindings"
+msgstr "Статические аппаратные привязки"
+
+#: src/ui/window.ts:1096
+msgid "Single-binding only (s)"
+msgstr "Только одна привязка (s)"
+
+#: src/ui/window.ts:1100
+msgid "Actions with 2+ bindings"
+msgstr "Действий с 2+ привязками"
+
+#: src/ui/window.ts:1104
+msgid "Conflicting accelerators"
+msgstr "Конфликтующие комбинации"
+
+#: src/ui/window.ts:1176
+msgid "Failed to update shortcut."
+msgstr "Не удалось обновить комбинацию клавиш."
+
+#: src/ui/window.ts:1214
+#, javascript-format
+msgid "Removed shortcut from \"%s\""
+msgstr "Комбинация удалена из «%s»"
+
+#: src/ui/window.ts:1268
+msgid "About MultiBind"
+msgstr "О приложении MultiBind"
+
+#: src/ui/window.ts:1269
+msgid "Quit"
+msgstr "Выйти"
+
+#: src/ui/window.ts:1274
+msgid "Main Menu"
+msgstr "Главное меню"

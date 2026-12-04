@@ -3,7 +3,13 @@ import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio?version=2.0';
 import GLib from 'gi://GLib?version=2.0';
 import Gtk from 'gi://Gtk?version=4.0';
-import {gettext as _, bindtextdomain, textdomain} from 'gettext';
+import {
+    LocaleCategory,
+    bindtextdomain,
+    gettext as _,
+    setlocale,
+    textdomain,
+} from 'gettext';
 import system from 'system';
 
 import {APP_ID, APP_NAME, APP_URL, APP_VERSION} from './config.js';
@@ -37,6 +43,7 @@ function loadApplicationStylesheet(): void {
  * actions, and running the Adw.Application lifecycle.
  */
 export async function main(argv: string[]): Promise<number> {
+    setlocale(LocaleCategory.ALL, '');
     const localedir = GLib.getenv('MULTIBIND_LOCALEDIR') || '/usr/share/locale';
     bindtextdomain('multibind', localedir);
     textdomain('multibind');

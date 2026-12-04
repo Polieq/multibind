@@ -2,6 +2,7 @@ import Adw from 'gi://Adw?version=1';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {CAPABILITIES, type ActionRecord} from '../core/keybindingModel.js';
+import {_, format, translateGroupTitle} from './i18n.js';
 
 export type ConflictDecision = 'cancel' | 'keep' | 'reassign';
 
@@ -23,11 +24,12 @@ function isWritableConflict(action: ActionRecord): boolean {
 }
 
 function formatActionLabel(action: ActionRecord): string {
+    const groupTitle = translateGroupTitle(action.groupTitle);
     if (action.capability === CAPABILITIES.STATIC_READONLY)
-        return `${action.title} (${action.groupTitle}, static hardware binding)`;
+        return format(_('%1$s (%2$s, static hardware binding)'), action.title, groupTitle);
     if (action.capability === CAPABILITIES.SINGLE)
-        return `${action.title} (${action.groupTitle}, single-binding only)`;
-    return `${action.title} (${action.groupTitle})`;
+        return format(_('%1$s (%2$s, single-binding only)'), action.title, groupTitle);
+    return format(_('%1$s (%2$s)'), action.title, groupTitle);
 }
 
 /**
@@ -54,27 +56,39 @@ export function openConflictWarningDialog({
     );
 
     const lines: string[] = [
-        `This shortcut is already assigned to:`,
+        _('This shortcut is already assigned to:'),
         ...conflictingActions.map(action => `• ${formatActionLabel(action)}`),
         '',
     ];
 
     if (writableConflicts.length > 0 && readonlyConflicts.length === 0) {
         lines.push(
-            `Choose "Reassign" to move it to "${targetAction.title}", or "Keep Both" to leave all assignments active.`
+            format(
+                _(
+                    'Choose "Reassign" to move it to "%s", or "Keep Both" to leave all assignments active.'
+                ),
+                targetAction.title
+            )
         );
     } else if (writableConflicts.length > 0 && readonlyConflicts.length > 0) {
         lines.push(
-            `Choose "Reassign" to remove it from writable actions and add it to "${targetAction.title}" (read-only/single bindings will remain unchanged), or "Keep Both".`
+            format(
+                _(
+                    'Choose "Reassign" to remove it from writable actions and add it to "%s" (read-only/single bindings will remain unchanged), or "Keep Both".'
+                ),
+                targetAction.title
+            )
         );
     } else {
         lines.push(
-            `The conflicting binding is read-only or single-binding only and cannot be reassigned automatically. You can cancel or keep both.`
+            _(
+                'The conflicting binding is read-only or single-binding only and cannot be reassigned automatically. You can cancel or keep both.'
+            )
         );
     }
 
     const dialog = new Adw.AlertDialog({
-        heading: 'Shortcut Conflict Detected',
+        heading: _('Shortcut Conflict Detected'),
         body: lines.join('\n'),
         body_use_markup: false,
     });
@@ -86,10 +100,10 @@ export function openConflictWarningDialog({
     });
     dialog.set_extra_child(shortcutPreview);
 
-    dialog.add_response('cancel', 'Cancel');
-    dialog.add_response('keep', 'Keep Both');
+    dialog.add_response('cancel', _('Cancel'));
+    dialog.add_response('keep', _('Keep Both'));
     if (writableConflicts.length > 0) {
-        dialog.add_response('reassign', 'Reassign');
+        dialog.add_response('reassign', _('Reassign'));
         dialog.set_response_appearance('reassign', Adw.ResponseAppearance.DESTRUCTIVE);
     }
 
