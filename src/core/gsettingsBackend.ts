@@ -412,14 +412,21 @@ export class GSettingsBackend implements KeybindingBackend {
     private _writeCustomBindings(action: ActionRecord, bindings: readonly string[]): void {
         const existingPaths = this._assertCustomActionPaths(action);
 
+        const rawName = action.customName !== null ? action.customName : action.title;
+        const nameToWrite = rawName.trim();
+        const commandToWrite = (action.command ?? '').trim();
+        const cleanBindings = dedupeNormalizedBindings(bindings);
+        const desiredBindings = cleanBindings.length > 0 ? cleanBindings : [''];
+
+        if (desiredBindings.length > 1 && (nameToWrite === '' || commandToWrite === '')) {
+            throw new Error(
+                `Incomplete custom command "${action.id}" cannot have multiple bindings until both name and command are set`
+            );
+        }
+
         const {parentSettings, childSchema} = this._openCustomSchemas(
             action.schemaId || CUSTOM_KEYBINDING_SCHEMA_ID
         );
-
-        const nameToWrite = action.customName !== null ? action.customName : action.title;
-        const commandToWrite = action.command ?? '';
-        const cleanBindings = dedupeNormalizedBindings(bindings);
-        const desiredBindings = cleanBindings.length > 0 ? cleanBindings : [''];
 
         const parentList: string[] = parentSettings.get_strv(CUSTOM_KEYBINDINGS_LIST_KEY);
         const keptCount = Math.min(existingPaths.length, desiredBindings.length);

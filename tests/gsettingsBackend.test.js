@@ -515,6 +515,53 @@ export function buildGSettingsBackendSuite() {
         assert(deleteErr.includes('not a custom command'), `expected deleteCustomCommand guard error, got: ${deleteErr}`);
     });
 
+    suite.test('rejects adding multiple bindings to incomplete custom entries while allowing clearing or single update', () => {
+        const harness = createMockGSettingsHarness();
+        const p0 = customPath(0);
+        const p1 = customPath(1);
+        const customEntry = getCustomCatalogEntry();
+
+        harness.seedCustomList([p0, p1]);
+        harness.seedCustomEntry(p0, {name: '', command: 'ptyxis', binding: '<Super>1'});
+        harness.seedCustomEntry(p1, {name: 'Draft', command: '', binding: '<Super>2'});
+
+        const backend = new GSettingsBackend(harness.schemaSource, harness.settingsFactory);
+        const [unnamedAction, noCmdAction] = backend.readCatalogEntry(customEntry).actions;
+
+        harness.clearEventLog();
+
+        let unnamedErr = '';
+        try {
+            backend.writeBindings(unnamedAction, ['<Super>1', '<Super>3']);
+        } catch (err) {
+            unnamedErr = err.message;
+        }
+        assert(unnamedErr.includes('Incomplete custom command'), `expected incomplete guard for empty name, got: ${unnamedErr}`);
+
+        let noCmdErr = '';
+        try {
+            backend.writeBindings(noCmdAction, ['<Super>2', '<Super>4']);
+        } catch (err) {
+            noCmdErr = err.message;
+        }
+        assert(noCmdErr.includes('Incomplete custom command'), `expected incomplete guard for empty command, got: ${noCmdErr}`);
+
+        assertEqual(harness.eventLog.length, 0, 'rejected multi-binding write must not mutate GSettings');
+        assertDeepEqual(harness.readRawList(), [p0, p1]);
+
+        // Clearing the existing binding (0 bindings) and updating a single binding (1 binding) still work
+        backend.writeBindings(unnamedAction, []);
+        assertEqual(harness.readRawEntry(p0).binding, '');
+        assertEqual(harness.readRawEntry(p0).name, '');
+        assertEqual(harness.readRawEntry(p0).command, 'ptyxis');
+
+        backend.writeBindings(noCmdAction, ['<Super>5']);
+        assertEqual(harness.readRawEntry(p1).binding, '<Super>5');
+        assertEqual(harness.readRawEntry(p1).name, 'Draft');
+        assertEqual(harness.readRawEntry(p1).command, '');
+        assertDeepEqual(harness.readRawList(), [p0, p1]);
+    });
+
     suite.test('watches active custom child paths, re-syncs on list change, and disconnects all signals on dispose', () => {
         const harness = createMockGSettingsHarness();
         const p0 = customPath(0);
