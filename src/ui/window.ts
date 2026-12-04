@@ -1034,33 +1034,6 @@ function buildOverviewPage(
     };
     page.add(statsGroup);
 
-    const notesGroup = new Adw.PreferencesGroup({
-        title: _('GNOME Compatibility Notes'),
-    });
-    const compatibilityNotes: Array<[string, string]> = [
-        [
-            _('Custom commands in GNOME Settings'),
-            _(
-                'Extra shortcuts on a custom command are stored as sibling GSettings entries, so each shortcut appears as its own row in GNOME Settings.'
-            ),
-        ],
-        [
-            _('Mutter single-key bindings'),
-            _(
-                'overlay-key and locate-pointer-key use a single string (s) in org.gnome.mutter and cannot store multiple shortcuts.'
-            ),
-        ],
-        [
-            _('Global Shortcuts Portal'),
-            _(
-                'org.gnome.settings-daemon.global-shortcuts is managed by xdg-desktop-portal outside direct GSettings editing.'
-            ),
-        ],
-    ];
-    for (const [title, subtitle] of compatibilityNotes)
-        notesGroup.add(new Adw.ActionRow({title, subtitle}));
-    page.add(notesGroup);
-
     return {page, labels};
 }
 
