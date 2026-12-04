@@ -14,6 +14,44 @@ export interface ConflictDialogOptions {
     onDecision: (decision: ConflictDecision) => void;
 }
 
+export interface ConflictAlertDialogLike {
+    connect(signal: 'response', callback: (dlg: any, responseId: string) => void): unknown;
+    connect(signal: 'closed', callback: () => void): unknown;
+}
+
+export function normalizeConflictDecision(responseId: string): ConflictDecision {
+    if (responseId === 'keep' || responseId === 'reassign')
+        return responseId;
+    return 'cancel';
+}
+
+/**
+ * Connect response and close lifecycle signals for the conflict AlertDialog.
+ *
+ * Adw.AlertDialog emits `closed` before emitting `response` (for response
+ * button clicks as well as Escape, `close()`, `force_close()`, and parent
+ * window close), so `closed` must only release open-dialog state and never
+ * swallow the upcoming `response` decision.
+ */
+export function bindConflictDialogSignals(
+    dialog: ConflictAlertDialogLike,
+    onDecision: (decision: ConflictDecision) => void,
+    onClosed: () => void
+): void {
+    let decided = false;
+    dialog.connect('response', (_dlg: any, responseId: string) => {
+        onClosed();
+        if (decided)
+            return;
+        decided = true;
+        onDecision(normalizeConflictDecision(responseId));
+    });
+
+    dialog.connect('closed', () => {
+        onClosed();
+    });
+}
+
 let conflictDialogOpen = false;
 
 function isWritableConflict(action: ActionRecord): boolean {
@@ -110,23 +148,8 @@ export function openConflictWarningDialog({
     dialog.set_default_response('cancel');
     dialog.set_close_response('cancel');
 
-    let decided = false;
-    dialog.connect('response', (_dlg: any, responseId: string) => {
-        if (decided)
-            return;
-        decided = true;
-        if (responseId === 'keep' || responseId === 'reassign')
-            onDecision(responseId);
-        else
-            onDecision('cancel');
-    });
-
-    dialog.connect('closed', () => {
+    bindConflictDialogSignals(dialog, onDecision, () => {
         conflictDialogOpen = false;
-        if (!decided) {
-            decided = true;
-            onDecision('cancel');
-        }
     });
 
     dialog.present(window);
