@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.polieq.MultiBind</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>MultiBind</name>
+  <summary>Manage multiple keyboard shortcuts for GNOME</summary>
+
+  <description>
+    <p>
+      MultiBind is a native GTK4 and libadwaita application for inspecting and managing multiple alternative keyboard shortcuts per GNOME action and custom command.
+    </p>
+    <p>
+      Assign multiple shortcuts to built-in GNOME window manager, shell, and media-key actions as well as custom commands, detect and resolve cross-schema shortcut conflicts, and export or restore versioned JSON backups.
+    </p>
+  </description>
+
+  <developer id="io.github.polieq">
+    <name>Poli</name>
+  </developer>
+
+  <launchable type="desktop-id">io.github.polieq.MultiBind.desktop</launchable>
+
+  <url type="homepage">https://github.com/Polieq/multibind</url>
+  <url type="bugtracker">https://github.com/Polieq/multibind/issues</url>
+  <url type="vcs-browser">https://github.com/Polieq/multibind</url>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.2.0" date="2026-12-04">
+      <description>
+        <p>Standalone GTK4 and libadwaita release with multi-binding support for GNOME actions and custom commands, cross-schema conflict resolution, and JSON backup and restore.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -1,0 +1,9 @@
+# List of source files containing translatable strings.
+# Please keep this list sorted alphabetically.
+data/io.github.polieq.MultiBind.desktop.in
+data/io.github.polieq.MultiBind.gschema.xml
+data/io.github.polieq.MultiBind.metainfo.xml.in
+src/main.ts
+src/ui/customCommandDialog.ts
+src/ui/shortcutCaptureDialog.ts
+src/ui/window.ts

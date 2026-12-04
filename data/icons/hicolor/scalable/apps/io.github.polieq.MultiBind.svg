@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3584e4"/>
+      <stop offset="100%" stop-color="#1c71d8"/>
+    </linearGradient>
+    <linearGradient id="key-front-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f6f5f4"/>
+    </linearGradient>
+    <linearGradient id="key-back-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#deddda"/>
+      <stop offset="100%" stop-color="#c0bfbc"/>
+    </linearGradient>
+  </defs>
+
+  <!-- App icon base shadow & squircle -->
+  <rect x="12" y="16" width="104" height="100" rx="22" fill="#1a5fb4"/>
+  <rect x="12" y="12" width="104" height="100" rx="22" fill="url(#bg-grad)"/>
+
+  <!-- Secondary (back) keycap representing alternative shortcut -->
+  <rect x="26" y="30" width="48" height="46" rx="10" fill="#62a0ea"/>
+  <rect x="26" y="26" width="48" height="46" rx="10" fill="url(#key-back-grad)"/>
+  <rect x="31" y="30" width="38" height="34" rx="6" fill="#f6f5f4"/>
+
+  <!-- Primary (front) keycap -->
+  <rect x="52" y="54" width="52" height="50" rx="11" fill="#1a5fb4" opacity="0.35"/>
+  <rect x="52" y="50" width="52" height="50" rx="11" fill="#c0bfbc"/>
+  <rect x="52" y="46" width="52" height="48" rx="11" fill="#deddda"/>
+  <rect x="57" y="50" width="42" height="36" rx="7" fill="url(#key-front-grad)"/>
+
+  <!-- Multi-bind plus / binding motif on front keycap -->
+  <rect x="75" y="58" width="6" height="20" rx="3" fill="#1c71d8"/>
+  <rect x="68" y="65" width="20" height="6" rx="3" fill="#1c71d8"/>
+
+  <!-- Binding indicator dots on secondary keycap -->
+  <circle cx="43" cy="43" r="4" fill="#1c71d8"/>
+  <circle cx="57" cy="43" r="4" fill="#62a0ea"/>
+</svg>

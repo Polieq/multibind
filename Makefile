@@ -1,89 +1,84 @@
 # ==============================================================================
-# MultiBind GNOME Shell Extension Makefile
+# MultiBind Application Makefile
 # ------------------------------------------------------------------------------
-# Compile TypeScript, pack, test, and manage the MultiBind GNOME Shell extension.
+# Thin developer wrapper around Meson, TypeScript typechecking, and GJS tooling.
 # ==============================================================================
 
-EXT_NAME = multibind
-UUID = $(EXT_NAME)@polieq
-SCHEMA_FILE = schemas/org.gnome.shell.extensions.$(EXT_NAME).gschema.xml
-BUNDLE = $(UUID).shell-extension.zip
-POT_FILE = ./po/$(EXT_NAME).pot
-
+APP_NAME = multibind
+APP_ID = io.github.polieq.MultiBind
+PREFIX ?= $(HOME)/.local
+BUILDDIR ?= builddir
 SRC_DIR = src
 DIST_DIR = dist
-BUILD_DIR = $(SRC_DIR)/build
-GJS = gjs
-TSC := $(shell if [ -x ./node_modules/.bin/tsc ]; then echo ./node_modules/.bin/tsc; elif command -v tsc >/dev/null 2>&1; then echo tsc; else echo "npx -p typescript tsc"; fi)
+DATA_DIR = data
+POT_FILE = po/$(APP_NAME).pot
+
+MESON ?= meson
+NINJA ?= ninja
+GJS ?= gjs
+TSC := $(shell if [ -x ./node_modules/.bin/tsc ]; then echo ./node_modules/.bin/tsc; elif command -v tsc >/dev/null 2>&1; then echo tsc; fi)
 
 GREEN := $(shell printf '\033[0;32m')
 NC := $(shell printf '\033[0m')
 
-.PHONY: all build compile typecheck pack check install enable disable prefs nested clean update-translations listen test dump
+.PHONY: all build typecheck check test run dump install uninstall update-translations clean
 
 all: build
 
-build: pack
+$(BUILDDIR)/build.ninja:
+	$(MESON) setup $(BUILDDIR) --prefix="$(PREFIX)"
 
-clean:
-	@echo "Cleaning artifacts..."
-	@rm -rf $(DIST_DIR) $(BUILD_DIR) $(BUNDLE)
+build: $(BUILDDIR)/build.ninja
+	$(MESON) compile -C $(BUILDDIR)
+	@rm -rf $(DIST_DIR)
+	@mkdir -p $(DIST_DIR)
+	@cp -r $(BUILDDIR)/js/. $(DIST_DIR)/
 
 typecheck:
+	@if [ -z "$(TSC)" ]; then \
+		echo "Error: TypeScript compiler (tsc) not found. Install it via 'npm install' or globally." >&2; \
+		exit 1; \
+	fi
 	$(TSC) --noEmit --project $(SRC_DIR)
 
-compile:
-	@bash scripts/transpile.sh
+check: typecheck build
+	glib-compile-schemas --strict --dry-run $(DATA_DIR)
+	desktop-file-validate $(BUILDDIR)/data/$(APP_ID).desktop
+	appstreamcli validate --no-net $(BUILDDIR)/data/$(APP_ID).metainfo.xml
+	@echo "$(GREEN)TypeScript, GSettings schema, desktop entry, and AppStream metadata validated.$(NC)"
 
-pack: compile
-	@echo "$(GREEN)Packing extension...$(NC)"
-	@cd $(DIST_DIR) && gnome-extensions pack --force \
-		--schema=$(SCHEMA_FILE) \
-		--extra-source=config.js \
-		--extra-source=core \
-		--extra-source=ui \
-		--extra-source=stylesheet.css \
-		--extra-source=README.md \
-		. && mv $(BUNDLE) ..
-	@echo "$(GREEN)Extension packed: $(BUNDLE)$(NC)"
+test: build
+	$(MESON) test -C $(BUILDDIR) --print-errorlogs
 
-check: typecheck
-	@glib-compile-schemas --strict --dry-run schemas
-	@echo "$(GREEN)TypeScript and GSettings schema validated.$(NC)"
+run: build
+	MULTIBIND_PKGDATADIR="$(CURDIR)/$(BUILDDIR)/js" \
+	GSETTINGS_SCHEMA_DIR="$(CURDIR)/$(BUILDDIR)/data" \
+	"$(CURDIR)/$(BUILDDIR)/$(APP_NAME)"
 
-test: compile
-	$(GJS) -m tests/runTests.js
-
-dump: compile
+dump: build
 	$(GJS) -m scripts/dump.js
 
-install: pack
-	@gnome-extensions install $(BUNDLE) --force
-	@echo "$(GREEN)Extension installed!$(NC)"
-	@echo "Note (Wayland): on a first-time install, log out and log back in before running 'make enable' or 'make prefs', or test inside 'make nested'."
+install: build
+	$(MESON) configure $(BUILDDIR) --prefix="$(PREFIX)"
+	$(MESON) compile -C $(BUILDDIR)
+	$(MESON) install -C $(BUILDDIR) $(if $(DESTDIR),--destdir "$(DESTDIR)")
+	@echo "$(GREEN)MultiBind installed to $(PREFIX).$(NC)"
 
-enable:
-	@gnome-extensions enable $(UUID)
-	@echo "$(GREEN)Extension enabled!$(NC)"
+uninstall:
+	@if [ -f $(BUILDDIR)/build.ninja ]; then \
+		$(NINJA) -C $(BUILDDIR) uninstall; \
+	fi
+	rm -rf "$(DESTDIR)$(PREFIX)/share/$(APP_NAME)"
+	@echo "$(GREEN)MultiBind uninstalled from $(PREFIX).$(NC)"
 
-disable:
-	@gnome-extensions disable $(UUID)
-	@echo "$(GREEN)Extension disabled!$(NC)"
-
-prefs:
-	@gnome-extensions prefs $(UUID)
-
-nested:
-	dbus-run-session -- gnome-shell --devkit --wayland
-
-update-translations: compile
-	@xgettext -L JavaScript --no-wrap --no-location --sort-by-file --from-code=UTF-8 \
-		-k_ -kN_ -o $(POT_FILE) $$(find $(DIST_DIR) -name "*.js" | sort) --package-name $(EXT_NAME)
+update-translations: build
+	$(MESON) compile -C $(BUILDDIR) $(APP_NAME)-pot
 	@for f in ./po/*.po; do \
 		if [ -f "$$f" ]; then \
 			msgmerge --no-location -N "$$f" $(POT_FILE) -o "$$f"; \
 		fi; \
 	done
 
-listen:
-	journalctl -o cat -f "$$(which gnome-shell)" | grep --line-buffered "MultiBind"
+clean:
+	@echo "Cleaning build artifacts..."
+	@rm -rf $(BUILDDIR) $(DIST_DIR) $(SRC_DIR)/build

@@ -1,8 +1,8 @@
 {
   "name": "multibind",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "TypeScript build and typecheck tooling for the MultiBind GNOME Shell extension",
+  "description": "TypeScript build and typecheck tooling for the MultiBind application",
   "scripts": {
     "typecheck": "tsc --noEmit --project src",
     "build": "bash scripts/transpile.sh"

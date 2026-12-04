@@ -1,0 +1,6 @@
+option(
+    'tsc',
+    type: 'string',
+    value: '',
+    description: 'Optional path to TypeScript compiler binary',
+)

@@ -1,9 +1,8 @@
 dist/
+builddir/
 src/build/
 node_modules/
 _build/
-*.shell-extension.zip
-schemas/gschemas.compiled
 *.tsbuildinfo
 .firecrawl/
 *.log

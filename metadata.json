@@ -1,9 +1,0 @@
-{
-    "uuid": "multibind@polieq",
-    "name": "MultiBind",
-    "description": "Inspect and manage multiple alternative keyboard shortcuts per GNOME action using GSettings.",
-    "shell-version": ["50", "51"],
-    "gettext-domain": "multibind",
-    "settings-schema": "org.gnome.shell.extensions.multibind",
-    "url": "https://github.com/Polieq/multibind"
-}

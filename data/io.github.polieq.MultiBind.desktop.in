@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=MultiBind
+Comment=Manage multiple keyboard shortcuts for GNOME actions and custom commands
+Exec=multibind
+Icon=io.github.polieq.MultiBind
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=GTK;GNOME;Settings;DesktopSettings;
+Keywords=keyboard;shortcuts;keybindings;hotkeys;custom;

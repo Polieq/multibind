@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export MULTIBIND_LOCALEDIR="${MULTIBIND_LOCALEDIR:-@LOCALEDIR@}"
+exec gjs -m "${MULTIBIND_PKGDATADIR:-@PKGDATADIR@}/main.js" "$@"
