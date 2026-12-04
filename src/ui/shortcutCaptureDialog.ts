@@ -122,7 +122,17 @@ export function openShortcutCaptureDialog({
     dialog.set_child(toolbarView);
 
     let inhibited = false;
+    let inhibitedSurface: any = null;
+    let suspendedQuitAccels: string[] | null = null;
+    let suspendedApp: any = null;
+
     const getToplevelSurface = (): any => {
+        const dialogSurface =
+            typeof dialog.get_root === 'function'
+                ? (dialog.get_root()?.get_surface?.() ?? null)
+                : null;
+        if (dialogSurface)
+            return dialogSurface;
         if (!window)
             return null;
         if (typeof window.get_surface === 'function')
@@ -132,7 +142,56 @@ export function openShortcutCaptureDialog({
         return null;
     };
 
+    const getApplication = (): any => {
+        if (typeof window?.get_application === 'function')
+            return window.get_application() ?? null;
+        const dialogRoot =
+            typeof dialog.get_root === 'function' ? dialog.get_root() : null;
+        if (typeof dialogRoot?.get_application === 'function')
+            return dialogRoot.get_application() ?? null;
+        const windowRoot =
+            typeof window?.get_root === 'function' ? window.get_root() : null;
+        if (typeof windowRoot?.get_application === 'function')
+            return windowRoot.get_application() ?? null;
+        return null;
+    };
+
+    const suspendAppQuitAccels = (): void => {
+        if (suspendedQuitAccels !== null)
+            return;
+        const app = getApplication();
+        if (
+            app &&
+            typeof app.get_accels_for_action === 'function' &&
+            typeof app.set_accels_for_action === 'function'
+        ) {
+            const accels = app.get_accels_for_action('app.quit');
+            if (Array.isArray(accels) && accels.length > 0) {
+                suspendedApp = app;
+                suspendedQuitAccels = [...accels];
+                app.set_accels_for_action('app.quit', []);
+            }
+        }
+    };
+
+    const restoreAppQuitAccels = (): void => {
+        if (suspendedQuitAccels === null)
+            return;
+        const savedAccels = suspendedQuitAccels;
+        const app = suspendedApp ?? getApplication();
+        suspendedQuitAccels = null;
+        suspendedApp = null;
+        if (app && typeof app.set_accels_for_action === 'function') {
+            try {
+                app.set_accels_for_action('app.quit', savedAccels);
+            } catch {
+                // Ignore teardown errors when application is already gone
+            }
+        }
+    };
+
     const inhibitShortcuts = (): void => {
+        suspendAppQuitAccels();
         if (inhibited)
             return;
         const surface = getToplevelSurface();
@@ -140,18 +199,26 @@ export function openShortcutCaptureDialog({
             try {
                 surface.inhibit_system_shortcuts(null);
                 inhibited = true;
+                inhibitedSurface = surface;
             } catch {
                 inhibited = false;
+                inhibitedSurface = null;
             }
         }
     };
 
     const restoreShortcuts = (): void => {
+        restoreAppQuitAccels();
         if (!inhibited)
             return;
         inhibited = false;
-        const surface = getToplevelSurface();
-        if (surface && typeof surface.restore_system_shortcuts === 'function') {
+        const surface = inhibitedSurface ?? getToplevelSurface();
+        inhibitedSurface = null;
+        if (
+            surface &&
+            !(typeof surface.is_destroyed === 'function' && surface.is_destroyed()) &&
+            typeof surface.restore_system_shortcuts === 'function'
+        ) {
             try {
                 surface.restore_system_shortcuts();
             } catch {

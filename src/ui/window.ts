@@ -1254,6 +1254,12 @@ export function createMainWindow(app: any, options: MainWindowOptions = {}): any
         new Gtk.Shortcut({
             trigger: Gtk.ShortcutTrigger.parse_string('<Primary>f'),
             action: Gtk.CallbackAction.new(() => {
+                if (
+                    typeof window.get_visible_dialog === 'function' &&
+                    window.get_visible_dialog()
+                ) {
+                    return false;
+                }
                 viewStack.set_visible_child_name('shortcuts');
                 shortcutsController?.focusSearch();
                 return true;

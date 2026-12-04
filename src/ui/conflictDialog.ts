@@ -43,9 +43,9 @@ export function openConflictWarningDialog({
     accelerator,
     conflictingActions,
     onDecision,
-}: ConflictDialogOptions): void {
+}: ConflictDialogOptions): boolean {
     if (conflictDialogOpen)
-        return;
+        return false;
     conflictDialogOpen = true;
 
     const writableConflicts = conflictingActions.filter(isWritableConflict);
@@ -116,4 +116,5 @@ export function openConflictWarningDialog({
     });
 
     dialog.present(window);
+    return true;
 }

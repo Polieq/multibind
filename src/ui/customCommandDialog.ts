@@ -261,7 +261,7 @@ export function openCustomCommandDialog({
         }
 
         saving = true;
-        openConflictWarningDialog({
+        const opened = openConflictWarningDialog({
             window,
             targetAction: {title: name},
             accelerator: accel,
@@ -286,6 +286,8 @@ export function openCustomCommandDialog({
                 finishSuccess(result, message);
             },
         });
+        if (!opened)
+            saving = false;
     };
 
     cancelButton.connect('clicked', () => {

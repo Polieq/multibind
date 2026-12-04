@@ -53,7 +53,22 @@ export async function main(argv: string[]): Promise<number> {
 
         const quitAction = new Gio.SimpleAction({name: 'quit'});
         quitAction.connect('activate', () => {
-            app.quit();
+            if (mainWindow) {
+                while (typeof mainWindow.get_visible_dialog === 'function') {
+                    const visibleDialog = mainWindow.get_visible_dialog();
+                    if (!visibleDialog)
+                        break;
+                    if (typeof visibleDialog.force_close === 'function')
+                        visibleDialog.force_close();
+                    else if (typeof visibleDialog.close === 'function')
+                        visibleDialog.close();
+                    if (mainWindow.get_visible_dialog() === visibleDialog)
+                        break;
+                }
+                mainWindow.close();
+            } else {
+                app.quit();
+            }
         });
         app.add_action(quitAction);
         app.set_accels_for_action('app.quit', ['<Primary>q']);
