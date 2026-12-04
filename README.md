@@ -1,22 +1,34 @@
+<div align="center">
+
+<img src="data/icons/hicolor/scalable/apps/io.github.polieq.MultiBind.svg" alt="MultiBind icon" width="128" height="128">
+
 # MultiBind
 
-**MultiBind** is a standalone GTK4 and libadwaita desktop application (`io.github.polieq.MultiBind`) for inspecting and managing multiple alternative keyboard shortcuts per GNOME action and custom command.
+![GNOME 50 / 51](https://img.shields.io/badge/GNOME-50%20%7C%2051-4A86CF?logo=gnome&logoColor=white)
+![Wayland](https://img.shields.io/badge/Wayland-supported-FFBC00?logo=wayland&logoColor=black)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-GNOME's underlying GSettings schemas for window management, Mutter, GNOME Shell, and media keys store shortcuts as string arrays (`as`), supporting multiple bindings per action even though GNOME Settings only exposes a single slot. MultiBind provides a dedicated, HIG-aligned interface directly on top of GSettings—no GNOME Shell extension, background daemon, or system patches required. *(The legacy GNOME Shell extension is preserved on the `gnome-extension` branch.)*
+</div>
+
+**MultiBind** is a standalone GTK4 and libadwaita desktop application for inspecting and managing multiple alternative keyboard shortcuts per GNOME action and custom command.
+
+GNOME already supports multiple keyboard shortcuts per action under the hood, but GNOME Settings only lets you assign one. MultiBind edits those settings directly, no GNOME Shell extension, background daemon, or system patches required.
 
 ## Features
 
 | Feature | Description |
 | --- | --- |
-| **Multi-binding for GNOME actions** | Add, remove, and reset multiple alternative shortcuts for Window Management, Mutter, Wayland Sessions, GNOME Shell, and editable Media & System Keys (`as` GSettings schemas). |
-| **Custom commands & multi-binding** | Create, edit, and delete custom shell commands and assign multiple shortcuts to the same command, grouped transparently inside MultiBind. |
-| **Wayland-safe shortcut capture** | Interactive capture dialog using `Gdk.Toplevel.inhibit_system_shortcuts()` so compositor-grabbed shortcuts (such as `<Super>` combinations) are recorded reliably. |
-| **Cross-schema conflict resolution** | Detects collisions across all discovered schemas—including read-only `*-static` hardware keys and single-string Mutter keys—with **Cancel / Keep Both / Reassign** prompts and a dedicated **Conflicts** view. |
-| **JSON backup & restore** | Export and restore versioned JSON backups covering both built-in actions and custom commands (backward-compatible with v1 backups), with a dry-run preview before applying changes. |
-| **Live GSettings sync** | Watches GSettings `changed` signals so external shortcut edits from GNOME Settings or `gsettings` refresh the UI automatically. |
-| **Standalone & localized** | Native GTK4/libadwaita desktop app (`multibind`) with no GNOME Shell extension or background daemon, localized in English, Spanish, French, Russian, and Turkish. |
+| **Multiple shortcuts per action** | Add, remove, or reset multiple keyboard shortcuts for built-in GNOME actions like window management, workspaces, media keys, and shell controls. |
+| **Custom commands** | Create, edit, and delete your own custom commands and assign multiple shortcuts to the same command. |
+| **Easy shortcut capture** | Press any key combination, including Super key shortcuts on Wayland to record it without triggering system actions. |
+| **Conflict detection** | Warns you before saving a duplicate shortcut with options to cancel, keep both, or reassign it, plus a dedicated **Conflicts** tab. |
+| **Backup & restore** | Export all your shortcuts and custom commands to a JSON file and preview changes before restoring them. |
+| **Live sync** | Automatically updates when you change shortcuts in GNOME Settings. |
+| **Lightweight & localized** | Runs as a standalone GNOME app with no extension or background service. Available in English, Spanish, French, Russian, and Turkish. |
 
 ## Installation & Building
+
+> The legacy GNOME Shell extension is preserved on the `gnome-extension` branch.
 
 ### Prerequisites
 
@@ -70,11 +82,14 @@ make uninstall
 sudo make uninstall PREFIX=/usr
 ```
 
-## Known GNOME Limitations
+<details>
+<summary><strong>Known GNOME Limitations</strong></summary>
 
 - **Custom command sibling entries in GNOME Settings:** GNOME's relocatable `org.gnome.settings-daemon.plugins.media-keys.custom-keybinding` schema stores `binding` as a single string (`s`). MultiBind enables multiple shortcuts per custom command by managing sibling dconf entries with identical `name` and `command` values, which means each shortcut appears as its own row in GNOME Settings.
 - **Single-string Mutter keys:** `overlay-key` and `locate-pointer-key` in `org.gnome.mutter` have GSettings type `s` (single string) and cannot store multiple bindings. MultiBind surfaces them as read-only for conflict visibility.
 - **Global Shortcuts Portal:** `org.gnome.settings-daemon.global-shortcuts` (`a(sa{sv})`) is managed by `xdg-desktop-portal` and is outside direct GSettings array editing.
+
+</details>
 
 ## Contributing
 
