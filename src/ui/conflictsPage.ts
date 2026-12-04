@@ -115,7 +115,11 @@ export function createConflictsPage(
 
             for (const action of actions) {
                 const rawBinding = findMatchingBinding(action, normalizedAccel);
-                const subtitleParts = [`${action.groupTitle} · ${action.key}`];
+                const locationLabel =
+                    action.capability === CAPABILITIES.CUSTOM_MULTI
+                        ? action.command || action.path || action.key
+                        : action.key;
+                const subtitleParts = [`${action.groupTitle} · ${locationLabel}`];
                 const note = capabilityNote(action);
                 if (note)
                     subtitleParts.push(note);
@@ -132,7 +136,10 @@ export function createConflictsPage(
                     callbacks.onNavigateToAction(action);
                 });
 
-                if (action.capability === CAPABILITIES.MULTI) {
+                if (
+                    action.capability === CAPABILITIES.MULTI ||
+                    action.capability === CAPABILITIES.CUSTOM_MULTI
+                ) {
                     const removeButton = new Gtk.Button({
                         icon_name: 'list-remove-symbolic',
                         valign: Gtk.Align.CENTER,

@@ -7,13 +7,20 @@ export type ConflictDecision = 'cancel' | 'keep' | 'reassign';
 
 export interface ConflictDialogOptions {
     window: any;
-    targetAction: ActionRecord;
+    targetAction: {readonly title: string};
     accelerator: string;
     conflictingActions: readonly ActionRecord[];
     onDecision: (decision: ConflictDecision) => void;
 }
 
 let conflictDialogOpen = false;
+
+function isWritableConflict(action: ActionRecord): boolean {
+    return (
+        (action.capability === CAPABILITIES.MULTI && action.valueType === 'as') ||
+        action.capability === CAPABILITIES.CUSTOM_MULTI
+    );
+}
 
 function formatActionLabel(action: ActionRecord): string {
     if (action.capability === CAPABILITIES.STATIC_READONLY)
@@ -41,11 +48,9 @@ export function openConflictWarningDialog({
         return;
     conflictDialogOpen = true;
 
-    const writableConflicts = conflictingActions.filter(
-        action => action.capability === CAPABILITIES.MULTI && action.valueType === 'as'
-    );
+    const writableConflicts = conflictingActions.filter(isWritableConflict);
     const readonlyConflicts = conflictingActions.filter(
-        action => action.capability !== CAPABILITIES.MULTI || action.valueType !== 'as'
+        action => !isWritableConflict(action)
     );
 
     const lines: string[] = [

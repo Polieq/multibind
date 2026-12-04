@@ -1,12 +1,15 @@
 import Adw from 'gi://Adw?version=1';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gtk from 'gi://Gtk?version=4.0';
+import {gettext as _} from 'gettext';
 
 import {normalizeAccelerator, type ActionRecord} from '../core/keybindingModel.js';
 
 export interface ShortcutCaptureOptions {
     window: any;
-    action: ActionRecord;
+    action?: ActionRecord;
+    title?: string;
+    existingBindings?: readonly string[];
     onCapture: (accelerator: string) => void;
 }
 
@@ -36,14 +39,19 @@ function isAllowedUnmodifiedKey(keyval: number, accelName: string): boolean {
 export function openShortcutCaptureDialog({
     window,
     action,
+    title,
+    existingBindings,
     onCapture,
 }: ShortcutCaptureOptions): void {
     if (captureDialogOpen)
         return;
     captureDialogOpen = true;
 
+    const resolvedTitle = title ?? action?.title ?? _('Shortcut');
+    const resolvedBindings = existingBindings ?? action?.bindings ?? [];
+
     const dialog = new Adw.Dialog({
-        title: 'Add Shortcut',
+        title: action ? _('Add Shortcut') : _('Set Shortcut'),
         content_width: 420,
         can_close: true,
     });
@@ -71,7 +79,7 @@ export function openShortcutCaptureDialog({
     contentBox.append(icon);
 
     const actionLabel = new Gtk.Label({
-        label: action.title,
+        label: resolvedTitle,
         wrap: true,
         justify: Gtk.Justification.CENTER,
         halign: Gtk.Align.CENTER,
@@ -80,7 +88,9 @@ export function openShortcutCaptureDialog({
     contentBox.append(actionLabel);
 
     const promptLabel = new Gtk.Label({
-        label: 'Press a key combination to add as an alternative shortcut, or press Esc to cancel.',
+        label: action
+            ? _('Press a key combination to add as an alternative shortcut, or press Esc to cancel.')
+            : _('Press a key combination to assign, or press Esc to cancel.'),
         wrap: true,
         justify: Gtk.Justification.CENTER,
         halign: Gtk.Align.CENTER,
@@ -113,9 +123,13 @@ export function openShortcutCaptureDialog({
 
     let inhibited = false;
     const getToplevelSurface = (): any => {
-        if (!window || typeof window.get_surface !== 'function')
+        if (!window)
             return null;
-        return window.get_surface();
+        if (typeof window.get_surface === 'function')
+            return window.get_surface();
+        if (typeof window.get_root === 'function')
+            return window.get_root()?.get_surface?.() ?? null;
+        return null;
     };
 
     const inhibitShortcuts = (): void => {
@@ -152,7 +166,7 @@ export function openShortcutCaptureDialog({
     };
 
     const existingNormalized = new Set(
-        action.bindings.map(b => normalizeAccelerator(b)).filter(Boolean)
+        resolvedBindings.map(b => normalizeAccelerator(b)).filter(Boolean)
     );
 
     const keyController = new Gtk.EventControllerKey({

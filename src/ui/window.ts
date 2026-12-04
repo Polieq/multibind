@@ -1,0 +1,1305 @@
+import Adw from 'gi://Adw?version=1';
+import Gio from 'gi://Gio?version=2.0';
+import GLib from 'gi://GLib?version=2.0';
+import Gtk from 'gi://Gtk?version=4.0';
+import {gettext as _} from 'gettext';
+
+import {APP_NAME, SETTINGS_SCHEMA} from '../config.js';
+import {parseBackup, serializeBackup} from '../core/backupCodec.js';
+import {GSettingsBackend} from '../core/gsettingsBackend.js';
+import {CAPABILITIES, type ActionRecord} from '../core/keybindingModel.js';
+import {
+    KeybindingService,
+    type KeybindingSnapshot,
+    type MutationResult,
+} from '../core/keybindingService.js';
+import {
+    createActionRowController,
+    shouldUseExpander,
+    type ActionRowCallbacks,
+    type ActionRowController,
+} from './actionRow.js';
+import {openConflictWarningDialog} from './conflictDialog.js';
+import {
+    createConflictsPage,
+    type ConflictsPageController,
+} from './conflictsPage.js';
+import {openCustomCommandDialog} from './customCommandDialog.js';
+import {createScrollPreserver} from './scrollPreserver.js';
+import {openShortcutCaptureDialog} from './shortcutCaptureDialog.js';
+
+export interface MainWindowOptions {
+    service?: KeybindingService;
+}
+
+interface CategoryOption {
+    id: string;
+    title: string;
+}
+
+interface OverviewStatLabels {
+    totalActions: any;
+    multiCapable: any;
+    customCommands: any;
+    staticReadonly: any;
+    singleOnly: any;
+    assignedMultiple: any;
+    conflictingAccelerators: any;
+}
+
+interface ActionRowEntry {
+    readonly controller: ActionRowController;
+    visible: boolean;
+}
+
+interface ShortcutsPageController {
+    readonly page: any;
+    refresh(snapshot: KeybindingSnapshot): void;
+    renderList(preserveScroll?: boolean): void;
+    focusAction(action: ActionRecord): void;
+    focusSearch(): void;
+    dispose(): void;
+}
+
+interface AppSettingsAdapter {
+    getShowStaticBindings(): boolean;
+    setShowStaticBindings(value: boolean): void;
+    bindShowStaticBindings(widget: any, property: string): void;
+    onShowStaticBindingsChanged(callback: () => void): () => void;
+    dispose(): void;
+}
+
+const IMMEDIATE_VISIBLE_LIMIT = 20;
+const REVEAL_BATCH_SIZE = 12;
+const REVEAL_INTERVAL_MS = 16;
+
+function escapeMarkup(text: string): string {
+    return GLib.markup_escape_text(text ?? '', -1);
+}
+
+function isDialogDismissed(err: any): boolean {
+    return Boolean(
+        err &&
+            typeof err.matches === 'function' &&
+            (err.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED) ||
+                err.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+    );
+}
+
+function createJsonFileFilters(): {filters: any; defaultFilter: any} {
+    const jsonFilter = new Gtk.FileFilter();
+    jsonFilter.set_name('JSON Backups (*.json)');
+    jsonFilter.add_suffix('json');
+    jsonFilter.add_mime_type('application/json');
+
+    const filters = new Gio.ListStore({item_type: Gtk.FileFilter.$gtype});
+    filters.append(jsonFilter);
+
+    return {filters, defaultFilter: jsonFilter};
+}
+
+function formatBackupFilename(): string {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return `multibind-backup-${yyyy}-${mm}-${dd}.json`;
+}
+
+function lookupAppSchema(): any | null {
+    try {
+        const schemaDir = GLib.getenv('MULTIBIND_SCHEMA_DIR');
+        if (schemaDir && GLib.file_test(schemaDir, GLib.FileTest.IS_DIR)) {
+            const dirSource = Gio.SettingsSchemaSource.new_from_directory(
+                schemaDir,
+                Gio.SettingsSchemaSource.get_default(),
+                false
+            );
+            const fromDir = dirSource?.lookup(SETTINGS_SCHEMA, true) ?? null;
+            if (fromDir)
+                return fromDir;
+        }
+    } catch {
+        // Fall through to default schema lookup or in-memory defaults
+    }
+
+    try {
+        return Gio.SettingsSchemaSource.get_default()?.lookup(SETTINGS_SCHEMA, true) ?? null;
+    } catch {
+        return null;
+    }
+}
+
+function createAppSettings(): AppSettingsAdapter {
+    const schema = lookupAppSchema();
+    if (schema) {
+        try {
+            const settings = new Gio.Settings({settings_schema: schema});
+            const signalIds: number[] = [];
+
+            return {
+                getShowStaticBindings(): boolean {
+                    return Boolean(settings.get_boolean('show-static-bindings'));
+                },
+                setShowStaticBindings(value: boolean): void {
+                    settings.set_boolean('show-static-bindings', Boolean(value));
+                },
+                bindShowStaticBindings(widget: any, property: string): void {
+                    settings.bind(
+                        'show-static-bindings',
+                        widget,
+                        property,
+                        Gio.SettingsBindFlags.DEFAULT
+                    );
+                },
+                onShowStaticBindingsChanged(callback: () => void): () => void {
+                    const signalId: number = settings.connect(
+                        'changed::show-static-bindings',
+                        callback
+                    );
+                    signalIds.push(signalId);
+                    return () => {
+                        const idx = signalIds.indexOf(signalId);
+                        if (idx !== -1) {
+                            signalIds.splice(idx, 1);
+                            settings.disconnect(signalId);
+                        }
+                    };
+                },
+                dispose(): void {
+                    while (signalIds.length > 0) {
+                        const signalId = signalIds.pop()!;
+                        settings.disconnect(signalId);
+                    }
+                },
+            };
+        } catch {
+            // Fall back cleanly to in-memory defaults
+        }
+    }
+
+    let showStaticBindings = true;
+    const listeners = new Set<() => void>();
+    const widgetDisposers: Array<() => void> = [];
+
+    const setShowStatic = (value: boolean): void => {
+        const normalized = Boolean(value);
+        if (showStaticBindings === normalized)
+            return;
+        showStaticBindings = normalized;
+        for (const listener of listeners)
+            listener();
+    };
+
+    return {
+        getShowStaticBindings(): boolean {
+            return showStaticBindings;
+        },
+        setShowStaticBindings(value: boolean): void {
+            setShowStatic(value);
+        },
+        bindShowStaticBindings(widget: any, property: string): void {
+            widget[property] = showStaticBindings;
+            let syncing = false;
+            const propSignalId: number = widget.connect(`notify::${property}`, () => {
+                if (syncing)
+                    return;
+                setShowStatic(Boolean(widget[property]));
+            });
+            const listener = (): void => {
+                if (Boolean(widget[property]) === showStaticBindings)
+                    return;
+                syncing = true;
+                widget[property] = showStaticBindings;
+                syncing = false;
+            };
+            listeners.add(listener);
+            widgetDisposers.push(() => {
+                listeners.delete(listener);
+                widget.disconnect(propSignalId);
+            });
+        },
+        onShowStaticBindingsChanged(callback: () => void): () => void {
+            listeners.add(callback);
+            return () => {
+                listeners.delete(callback);
+            };
+        },
+        dispose(): void {
+            for (const disposeWidget of widgetDisposers)
+                disposeWidget();
+            widgetDisposers.length = 0;
+            listeners.clear();
+        },
+    };
+}
+
+function buildCategories(snapshot: KeybindingSnapshot): CategoryOption[] {
+    return [
+        {id: 'all', title: `${_('All Shortcuts')} (${snapshot.stats.totalActions})`},
+        {
+            id: 'multi-assigned',
+            title: `${_('Multiple Bindings')} (${snapshot.stats.assignedMultiple})`,
+        },
+        {id: 'conflicts', title: `${_('Conflicts')} (${snapshot.stats.affectedActions})`},
+        ...snapshot.groups.map(g => ({
+            id: g.groupId,
+            title: `${g.title} (${g.count})`,
+        })),
+    ];
+}
+
+function updateOverviewStats(
+    labels: OverviewStatLabels,
+    snapshot: KeybindingSnapshot
+): void {
+    labels.totalActions.set_label(String(snapshot.stats.totalActions));
+    labels.multiCapable.set_label(String(snapshot.stats.multiCapable));
+    labels.customCommands.set_label(String(snapshot.stats.customCommands));
+    labels.staticReadonly.set_label(String(snapshot.stats.staticReadonly));
+    labels.singleOnly.set_label(String(snapshot.stats.singleOnly));
+    labels.assignedMultiple.set_label(String(snapshot.stats.assignedMultiple));
+    labels.conflictingAccelerators.set_label(
+        String(snapshot.stats.conflictingAccelerators)
+    );
+}
+
+function buildShortcutsPage(
+    window: any,
+    appSettings: AppSettingsAdapter,
+    service: KeybindingService,
+    initialSnapshot: KeybindingSnapshot,
+    isClosed: () => boolean,
+    handleMutationResult: (result: MutationResult, successMessage?: string) => void
+): ShortcutsPageController {
+    const page = new Adw.PreferencesPage({
+        title: _('Shortcuts'),
+        icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
+    });
+
+    const scrollPreserver = createScrollPreserver(page, window);
+
+    const filterGroup = new Adw.PreferencesGroup({
+        title: _('GNOME Keybindings'),
+        description: _(
+            'Inspect and edit multi-binding GNOME shortcuts and custom commands. Expand any editable action to add, remove, or edit shortcuts.'
+        ),
+    });
+
+    const newCustomButton = new Gtk.Button({
+        label: _('New Custom Command…'),
+        valign: Gtk.Align.CENTER,
+    });
+    newCustomButton.connect('clicked', () => {
+        openCustomCommandDialog({
+            mode: 'create',
+            window,
+            service,
+            onResult: (result, successMessage) => {
+                handleMutationResult(result, successMessage);
+            },
+        });
+    });
+    filterGroup.set_header_suffix(newCustomButton);
+
+    let categories = buildCategories(initialSnapshot);
+    let selectedCategoryId = categories[0].id;
+    let suppressFilterSignals = false;
+    const expandedActionIds = new Set<string>();
+
+    const categoryRow = new Adw.ComboRow({
+        title: _('Category'),
+        model: Gtk.StringList.new(categories.map(c => c.title)),
+    });
+    filterGroup.add(categoryRow);
+
+    const searchRow = new Adw.EntryRow({
+        title: _('Filter by action, command, key, schema, or shortcut'),
+    });
+    filterGroup.add(searchRow);
+    page.add(filterGroup);
+
+    const listGroup = new Adw.PreferencesGroup();
+    page.add(listGroup);
+
+    let allRows: ActionRowEntry[] = [];
+    const rowByActionId = new Map<string, ActionRowEntry>();
+    let lastListTitle: string | null = null;
+    let lastListDescription: string | null = null;
+    let revealTimerId: number | null = null;
+    let pendingReveal: ActionRowEntry[] = [];
+    let pendingRevealIndex = 0;
+    let deleteDialogOpen = false;
+
+    const cancelPendingReveal = (): void => {
+        if (revealTimerId !== null) {
+            GLib.Source.remove(revealTimerId);
+            revealTimerId = null;
+        }
+        pendingReveal = [];
+        pendingRevealIndex = 0;
+    };
+
+    const schedulePendingReveal = (): void => {
+        if (pendingRevealIndex >= pendingReveal.length || revealTimerId !== null)
+            return;
+
+        revealTimerId = GLib.timeout_add(
+            GLib.PRIORITY_LOW,
+            REVEAL_INTERVAL_MS,
+            () => {
+                const end = Math.min(
+                    pendingRevealIndex + REVEAL_BATCH_SIZE,
+                    pendingReveal.length
+                );
+                for (; pendingRevealIndex < end; pendingRevealIndex++) {
+                    const entry = pendingReveal[pendingRevealIndex];
+                    if (!entry.visible) {
+                        entry.visible = true;
+                        entry.controller.widget.set_visible(true);
+                    }
+                }
+
+                if (pendingRevealIndex >= pendingReveal.length) {
+                    revealTimerId = null;
+                    pendingReveal = [];
+                    pendingRevealIndex = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+
+                return GLib.SOURCE_CONTINUE;
+            }
+        );
+    };
+
+    const rowCallbacks: ActionRowCallbacks = {
+        onAdd: (action: ActionRecord) => {
+            openShortcutCaptureDialog({
+                window,
+                action,
+                onCapture: (accel: string) => {
+                    const conflicts = service.findConflictsForAccelerator(
+                        accel,
+                        action.id
+                    );
+                    if (conflicts.length === 0) {
+                        const result = service.addBinding(action.id, accel);
+                        handleMutationResult(
+                            result,
+                            `Added shortcut to "${action.title}"`
+                        );
+                        return;
+                    }
+
+                    openConflictWarningDialog({
+                        window,
+                        targetAction: action,
+                        accelerator: accel,
+                        conflictingActions: conflicts,
+                        onDecision: decision => {
+                            if (decision === 'keep') {
+                                const result = service.addBinding(action.id, accel);
+                                handleMutationResult(
+                                    result,
+                                    `Added shortcut to "${action.title}" (kept existing bindings)`
+                                );
+                            } else if (decision === 'reassign') {
+                                const result = service.reassignBinding(action.id, accel);
+                                handleMutationResult(
+                                    result,
+                                    `Reassigned shortcut to "${action.title}"`
+                                );
+                            }
+                        },
+                    });
+                },
+            });
+        },
+        onRemove: (action: ActionRecord, accel: string) => {
+            const result = service.removeBinding(action.id, accel);
+            handleMutationResult(result);
+        },
+        onReset: (action: ActionRecord) => {
+            const result = service.resetAction(action.id);
+            handleMutationResult(
+                result,
+                `Reset "${action.title}" to default`
+            );
+        },
+        onEditCustom: (action: ActionRecord) => {
+            openCustomCommandDialog({
+                mode: 'edit',
+                window,
+                service,
+                action,
+                onResult: (result, successMessage) => {
+                    handleMutationResult(result, successMessage);
+                },
+            });
+        },
+        onDeleteCustom: (action: ActionRecord) => {
+            if (deleteDialogOpen)
+                return;
+            deleteDialogOpen = true;
+
+            const body =
+                action.bindings.length > 0
+                    ? `Delete "${action.title}" and remove its ${action.bindings.length} assigned shortcut(s) from GNOME settings?`
+                    : `Delete "${action.title}" from GNOME settings?`;
+
+            const confirmDialog = new Adw.AlertDialog({
+                heading: _('Delete Custom Command?'),
+                body,
+                body_use_markup: false,
+            });
+            confirmDialog.add_response('cancel', _('Cancel'));
+            confirmDialog.add_response('delete', _('Delete'));
+            confirmDialog.set_response_appearance(
+                'delete',
+                Adw.ResponseAppearance.DESTRUCTIVE
+            );
+            confirmDialog.set_default_response('cancel');
+            confirmDialog.set_close_response('cancel');
+
+            confirmDialog.connect('response', (_dlg: any, responseId: string) => {
+                if (responseId !== 'delete' || isClosed())
+                    return;
+                const result = service.deleteCustomCommand(action.id);
+                handleMutationResult(
+                    result,
+                    `Deleted custom command "${action.title}"`
+                );
+            });
+            confirmDialog.connect('closed', () => {
+                deleteDialogOpen = false;
+            });
+
+            confirmDialog.present(window);
+        },
+        onExpandedChange: (actionId: string, expanded: boolean) => {
+            if (expanded)
+                expandedActionIds.add(actionId);
+            else
+                expandedActionIds.delete(actionId);
+        },
+    };
+
+    const syncRows = (snapshot: KeybindingSnapshot): void => {
+        const actions = snapshot.actions;
+        const sameStructure =
+            actions.length === allRows.length &&
+            actions.every(
+                (action, idx) =>
+                    allRows[idx].controller.actionId === action.id &&
+                    allRows[idx].controller.isExpander === shouldUseExpander(action)
+            );
+
+        if (sameStructure) {
+            for (let i = 0; i < actions.length; i++) {
+                const action = actions[i];
+                const conflicts = service.getConflictsForAction(action.id);
+                allRows[i].controller.update(action, conflicts);
+            }
+            return;
+        }
+
+        for (const entry of allRows)
+            listGroup.remove(entry.controller.widget);
+        allRows = [];
+        rowByActionId.clear();
+
+        for (const action of actions) {
+            const conflicts = service.getConflictsForAction(action.id);
+            const controller = createActionRowController(action, conflicts, {
+                expanded: expandedActionIds.has(action.id),
+                callbacks: rowCallbacks,
+            });
+            controller.widget.set_visible(false);
+            listGroup.add(controller.widget);
+            const entry: ActionRowEntry = {controller, visible: false};
+            allRows.push(entry);
+            rowByActionId.set(action.id, entry);
+        }
+
+        for (const id of [...expandedActionIds]) {
+            if (!rowByActionId.has(id))
+                expandedActionIds.delete(id);
+        }
+    };
+
+    const applyFilter = (
+        preserveScroll = false,
+        progressive = !preserveScroll
+    ): void => {
+        cancelPendingReveal();
+
+        const doUpdate = (): void => {
+            const selectedIndex: number = categoryRow.get_selected();
+            const selected = categories[selectedIndex] ?? categories[0];
+            selectedCategoryId = selected.id;
+
+            const includeStatic = appSettings.getShowStaticBindings();
+            const actions = service.filterActions({
+                groupId: selected.id,
+                query: searchRow.get_text(),
+                includeStatic,
+            });
+
+            const nextTitle = escapeMarkup(selected.title);
+            if (nextTitle !== lastListTitle) {
+                lastListTitle = nextTitle;
+                listGroup.set_title(nextTitle);
+            }
+
+            const nextDescription = escapeMarkup(
+                actions.length === 0
+                    ? _('No matching shortcuts.')
+                    : `${actions.length} discovered actions`
+            );
+            if (nextDescription !== lastListDescription) {
+                lastListDescription = nextDescription;
+                listGroup.set_description(nextDescription);
+            }
+
+            const matchingIds = new Set<string>();
+            for (const action of actions)
+                matchingIds.add(action.id);
+
+            const deferred: ActionRowEntry[] = [];
+            let matchIndex = 0;
+
+            for (const entry of allRows) {
+                const matches = matchingIds.has(entry.controller.actionId);
+                if (!matches) {
+                    if (entry.visible) {
+                        entry.visible = false;
+                        entry.controller.widget.set_visible(false);
+                    }
+                    continue;
+                }
+
+                const showImmediately =
+                    !progressive || matchIndex < IMMEDIATE_VISIBLE_LIMIT;
+                matchIndex++;
+
+                if (entry.visible)
+                    continue;
+
+                if (showImmediately) {
+                    entry.visible = true;
+                    entry.controller.widget.set_visible(true);
+                } else {
+                    deferred.push(entry);
+                }
+            }
+
+            if (deferred.length > 0) {
+                pendingReveal = deferred;
+                pendingRevealIndex = 0;
+                schedulePendingReveal();
+            }
+        };
+
+        if (preserveScroll)
+            scrollPreserver.preserveDuring(doUpdate, listGroup);
+        else
+            doUpdate();
+    };
+
+    const renderList = (preserveScroll = false): void => {
+        applyFilter(preserveScroll, !preserveScroll);
+    };
+
+    const refresh = (snapshot: KeybindingSnapshot): void => {
+        cancelPendingReveal();
+        scrollPreserver.preserveDuring(() => {
+            const nextCategories = buildCategories(snapshot);
+            const categoriesChanged =
+                nextCategories.length !== categories.length ||
+                nextCategories.some(
+                    (cat, idx) =>
+                        cat.id !== categories[idx].id ||
+                        cat.title !== categories[idx].title
+                );
+
+            categories = nextCategories;
+
+            if (categoriesChanged) {
+                suppressFilterSignals = true;
+                const nextIndex = Math.max(
+                    0,
+                    categories.findIndex(c => c.id === selectedCategoryId)
+                );
+                categoryRow.set_model(
+                    Gtk.StringList.new(categories.map(c => c.title))
+                );
+                categoryRow.set_selected(nextIndex);
+                suppressFilterSignals = false;
+            }
+
+            syncRows(snapshot);
+            applyFilter(false, false);
+        }, listGroup);
+    };
+
+    const focusAction = (action: ActionRecord): void => {
+        cancelPendingReveal();
+        suppressFilterSignals = true;
+        const targetIndex = categories.findIndex(c => c.id === action.groupId);
+        categoryRow.set_selected(targetIndex >= 0 ? targetIndex : 0);
+        searchRow.set_text(action.path ? action.title : action.key);
+        expandedActionIds.add(action.id);
+        rowByActionId.get(action.id)?.controller.setExpanded(true);
+        suppressFilterSignals = false;
+        applyFilter(false, false);
+    };
+
+    const focusSearch = (): void => {
+        searchRow.grab_focus();
+    };
+
+    categoryRow.connect('notify::selected', () => {
+        if (suppressFilterSignals)
+            return;
+        applyFilter(false, true);
+    });
+    searchRow.connect('changed', () => {
+        if (suppressFilterSignals)
+            return;
+        applyFilter(false, true);
+    });
+
+    syncRows(initialSnapshot);
+    applyFilter(false, true);
+
+    return {
+        page,
+        refresh,
+        renderList,
+        focusAction,
+        focusSearch,
+        dispose: () => {
+            cancelPendingReveal();
+            scrollPreserver.dispose();
+        },
+    };
+}
+
+function startExportBackup(
+    window: any,
+    service: KeybindingService,
+    isClosed: () => boolean,
+    cancellable: any,
+    isBusy: () => boolean,
+    setBusy: (active: boolean) => void,
+    showToast: (title: string) => void
+): void {
+    if (isBusy())
+        return;
+    setBusy(true);
+
+    const {filters, defaultFilter} = createJsonFileFilters();
+    const fileDialog = new Gtk.FileDialog({
+        title: _('Export Shortcuts Backup'),
+        initial_name: formatBackupFilename(),
+        filters,
+        default_filter: defaultFilter,
+    });
+
+    fileDialog.save(window, cancellable, (_dlg: any, res: any) => {
+        let file: any;
+        try {
+            file = fileDialog.save_finish(res);
+        } catch (err) {
+            setBusy(false);
+            if (!isDialogDismissed(err) && !isClosed()) {
+                const msg = err instanceof Error ? err.message : String(err);
+                showToast(`Export failed: ${msg}`);
+            }
+            return;
+        }
+
+        if (!file || isClosed()) {
+            setBusy(false);
+            return;
+        }
+
+        const jsonText = serializeBackup(service.getSnapshot());
+        const bytes = new GLib.Bytes(new TextEncoder().encode(jsonText));
+
+        file.replace_contents_bytes_async(
+            bytes,
+            null,
+            false,
+            Gio.FileCreateFlags.REPLACE_DESTINATION,
+            cancellable,
+            (_f: any, writeRes: any) => {
+                setBusy(false);
+                if (isClosed())
+                    return;
+                try {
+                    file.replace_contents_finish(writeRes);
+                    const name = file.get_basename() ?? 'backup.json';
+                    showToast(`Exported shortcuts backup to ${name}`);
+                } catch (err) {
+                    if (!isDialogDismissed(err)) {
+                        const msg = err instanceof Error ? err.message : String(err);
+                        showToast(`Failed to write backup: ${msg}`);
+                    }
+                }
+            }
+        );
+    });
+}
+
+function startImportBackup(
+    window: any,
+    service: KeybindingService,
+    isClosed: () => boolean,
+    cancellable: any,
+    isBusy: () => boolean,
+    setBusy: (active: boolean) => void,
+    applySnapshot: (snapshot: KeybindingSnapshot) => void,
+    showToast: (title: string) => void
+): void {
+    if (isBusy())
+        return;
+    setBusy(true);
+
+    const {filters, defaultFilter} = createJsonFileFilters();
+    const fileDialog = new Gtk.FileDialog({
+        title: _('Import Shortcuts Backup'),
+        filters,
+        default_filter: defaultFilter,
+    });
+
+    fileDialog.open(window, cancellable, (_dlg: any, res: any) => {
+        let file: any;
+        try {
+            file = fileDialog.open_finish(res);
+        } catch (err) {
+            setBusy(false);
+            if (!isDialogDismissed(err) && !isClosed()) {
+                const msg = err instanceof Error ? err.message : String(err);
+                showToast(`Import failed: ${msg}`);
+            }
+            return;
+        }
+
+        if (!file || isClosed()) {
+            setBusy(false);
+            return;
+        }
+
+        file.load_contents_async(cancellable, (_f: any, loadRes: any) => {
+            if (isClosed()) {
+                setBusy(false);
+                return;
+            }
+
+            let text: string;
+            try {
+                const [, contents] = file.load_contents_finish(loadRes);
+                text = new TextDecoder('utf-8').decode(contents);
+            } catch (err) {
+                setBusy(false);
+                if (!isDialogDismissed(err)) {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    showToast(`Failed to read backup file: ${msg}`);
+                }
+                return;
+            }
+
+            const parsed = parseBackup(text);
+            if (!parsed.ok) {
+                setBusy(false);
+                showToast(parsed.error);
+                return;
+            }
+
+            const plan = service.planBackupImport(parsed.backup);
+            const totalUpdates =
+                plan.changes.length +
+                plan.customCreates.length +
+                plan.customUpdates.length;
+            const totalUnchanged =
+                plan.unchanged.length + plan.customUnchanged.length;
+
+            if (totalUpdates === 0) {
+                setBusy(false);
+                showToast(
+                    `Backup matches current shortcuts (${totalUnchanged} unchanged, ${plan.skipped.length} skipped)`
+                );
+                return;
+            }
+
+            const summaryParts: string[] = [];
+            if (plan.changes.length > 0)
+                summaryParts.push(`${plan.changes.length} built-in shortcut action(s) updated`);
+            if (plan.customCreates.length > 0)
+                summaryParts.push(`${plan.customCreates.length} custom command(s) created`);
+            if (plan.customUpdates.length > 0)
+                summaryParts.push(`${plan.customUpdates.length} custom command(s) updated`);
+
+            const confirmDialog = new Adw.AlertDialog({
+                heading: _('Import Shortcuts Backup?'),
+                body: `This backup will apply: ${summaryParts.join(', ')}. ${totalUnchanged} entry(ies) already match and ${plan.skipped.length} unavailable or read-only entry(ies) will be skipped.`,
+                body_use_markup: false,
+            });
+            confirmDialog.add_response('cancel', _('Cancel'));
+            confirmDialog.add_response('import', _('Import'));
+            confirmDialog.set_response_appearance(
+                'import',
+                Adw.ResponseAppearance.SUGGESTED
+            );
+            confirmDialog.set_default_response('cancel');
+            confirmDialog.set_close_response('cancel');
+
+            confirmDialog.connect('response', (_alert: any, responseId: string) => {
+                if (responseId !== 'import' || isClosed())
+                    return;
+                const result = service.applyBackupImport(parsed.backup);
+                applySnapshot(result.snapshot);
+
+                const resultParts: string[] = [];
+                if (result.applied > 0)
+                    resultParts.push(`${result.applied} built-in updated`);
+                if (result.customCreated > 0)
+                    resultParts.push(`${result.customCreated} custom created`);
+                if (result.customUpdated > 0)
+                    resultParts.push(`${result.customUpdated} custom updated`);
+                const appliedSummary =
+                    resultParts.length > 0 ? resultParts.join(', ') : '0 changes';
+
+                if (result.ok) {
+                    showToast(
+                        `Imported backup: ${appliedSummary} (${result.skipped} skipped)`
+                    );
+                } else {
+                    showToast(
+                        `Imported backup (${appliedSummary}) with ${result.errors.length} error(s)`
+                    );
+                }
+            });
+
+            confirmDialog.connect('closed', () => {
+                setBusy(false);
+            });
+
+            confirmDialog.present(window);
+        });
+    });
+}
+
+function buildOverviewPage(
+    window: any,
+    appSettings: AppSettingsAdapter,
+    service: KeybindingService,
+    snapshot: KeybindingSnapshot,
+    isClosed: () => boolean,
+    cancellable: any,
+    isBusy: () => boolean,
+    setBusy: (active: boolean) => void,
+    applySnapshot: (snapshot: KeybindingSnapshot) => void,
+    showToast: (title: string) => void
+): {page: any; labels: OverviewStatLabels} {
+    const page = new Adw.PreferencesPage({
+        title: _('Overview'),
+        icon_name: 'preferences-system-symbolic',
+    });
+
+    const settingsGroup = new Adw.PreferencesGroup({
+        title: _('Preferences'),
+    });
+
+    const staticRow = new Adw.SwitchRow({
+        title: _('Show static hardware bindings'),
+        subtitle: _('Include read-only media-keys *-static bindings for conflict visibility'),
+    });
+    appSettings.bindShowStaticBindings(staticRow, 'active');
+    settingsGroup.add(staticRow);
+    page.add(settingsGroup);
+
+    const backupGroup = new Adw.PreferencesGroup({
+        title: escapeMarkup(_('Backup & Recovery')),
+        description: escapeMarkup(
+            _(
+                'Export or restore all multi-binding GNOME shortcuts and custom commands as JSON before making bulk changes.'
+            )
+        ),
+    });
+
+    const exportRow = new Adw.ActionRow({
+        title: _('Export Shortcuts Backup'),
+        subtitle: _(
+            'Save all multi-binding shortcuts and custom commands to a versioned JSON file'
+        ),
+        activatable: true,
+    });
+    const exportButton = new Gtk.Button({
+        label: _('Export…'),
+        valign: Gtk.Align.CENTER,
+    });
+    const triggerExport = (): void => {
+        startExportBackup(
+            window,
+            service,
+            isClosed,
+            cancellable,
+            isBusy,
+            setBusy,
+            showToast
+        );
+    };
+    exportButton.connect('clicked', triggerExport);
+    exportRow.connect('activated', triggerExport);
+    exportRow.add_suffix(exportButton);
+    backupGroup.add(exportRow);
+
+    const importRow = new Adw.ActionRow({
+        title: _('Import Shortcuts Backup'),
+        subtitle: _(
+            'Preview and restore multi-binding shortcuts and custom commands from a JSON backup file'
+        ),
+        activatable: true,
+    });
+    const importButton = new Gtk.Button({
+        label: _('Import…'),
+        valign: Gtk.Align.CENTER,
+    });
+    const triggerImport = (): void => {
+        startImportBackup(
+            window,
+            service,
+            isClosed,
+            cancellable,
+            isBusy,
+            setBusy,
+            applySnapshot,
+            showToast
+        );
+    };
+    importButton.connect('clicked', triggerImport);
+    importRow.connect('activated', triggerImport);
+    importRow.add_suffix(importButton);
+    backupGroup.add(importRow);
+    page.add(backupGroup);
+
+    const statsGroup = new Adw.PreferencesGroup({
+        title: _('Discovery Summary'),
+        description: _('Live snapshot from installed GNOME GSettings schemas'),
+    });
+
+    const createStatRow = (title: string, value: string): any => {
+        const row = new Adw.ActionRow({title});
+        const valueLabel = new Gtk.Label({
+            label: value,
+            valign: Gtk.Align.CENTER,
+        });
+        valueLabel.add_css_class('dim-label');
+        row.add_suffix(valueLabel);
+        statsGroup.add(row);
+        return valueLabel;
+    };
+
+    const labels: OverviewStatLabels = {
+        totalActions: createStatRow(
+            _('Total discovered actions'),
+            String(snapshot.stats.totalActions)
+        ),
+        multiCapable: createStatRow(
+            _('Multi-binding capable (as)'),
+            String(snapshot.stats.multiCapable)
+        ),
+        customCommands: createStatRow(
+            _('Custom commands'),
+            String(snapshot.stats.customCommands)
+        ),
+        staticReadonly: createStatRow(
+            _('Static hardware bindings'),
+            String(snapshot.stats.staticReadonly)
+        ),
+        singleOnly: createStatRow(
+            _('Single-binding only (s)'),
+            String(snapshot.stats.singleOnly)
+        ),
+        assignedMultiple: createStatRow(
+            _('Actions with 2+ bindings'),
+            String(snapshot.stats.assignedMultiple)
+        ),
+        conflictingAccelerators: createStatRow(
+            _('Conflicting accelerators'),
+            String(snapshot.stats.conflictingAccelerators)
+        ),
+    };
+    page.add(statsGroup);
+
+    const notesGroup = new Adw.PreferencesGroup({
+        title: _('GNOME Compatibility Notes'),
+    });
+    const compatibilityNotes: Array<[string, string]> = [
+        [
+            _('Custom commands in GNOME Settings'),
+            _(
+                'Extra shortcuts on a custom command are stored as sibling GSettings entries, so each shortcut appears as its own row in GNOME Settings.'
+            ),
+        ],
+        [
+            _('Mutter single-key bindings'),
+            _(
+                'overlay-key and locate-pointer-key use a single string (s) in org.gnome.mutter and cannot store multiple shortcuts.'
+            ),
+        ],
+        [
+            _('Global Shortcuts Portal'),
+            _(
+                'org.gnome.settings-daemon.global-shortcuts is managed by xdg-desktop-portal outside direct GSettings editing.'
+            ),
+        ],
+    ];
+    for (const [title, subtitle] of compatibilityNotes)
+        notesGroup.add(new Adw.ActionRow({title, subtitle}));
+    page.add(notesGroup);
+
+    return {page, labels};
+}
+
+/**
+ * Create and wire MultiBind's primary Adw.ApplicationWindow with Shortcuts,
+ * Conflicts, and Overview views, responsive bottom switcher bar, toast
+ * overlay, and live GSettings synchronization.
+ */
+export function createMainWindow(app: any, options: MainWindowOptions = {}): any {
+    const window = new Adw.ApplicationWindow({
+        application: app,
+        title: APP_NAME,
+        default_width: 920,
+        default_height: 680,
+        width_request: 360,
+        height_request: 360,
+    });
+
+    const appSettings = createAppSettings();
+    const service = options.service ?? new KeybindingService(new GSettingsBackend());
+    const initialSnapshot = service.loadAll();
+
+    let windowClosed = false;
+    const ioCancellable = new Gio.Cancellable();
+    let backupOperationActive = false;
+
+    const viewStack = new Adw.ViewStack();
+    const toastOverlay = new Adw.ToastOverlay();
+    toastOverlay.set_child(viewStack);
+
+    const showToast = (title: string): void => {
+        if (windowClosed)
+            return;
+        toastOverlay.add_toast(new Adw.Toast({title, timeout: 3, use_markup: false}));
+    };
+
+    let overviewStatLabels: OverviewStatLabels | null = null;
+    let shortcutsController: ShortcutsPageController | null = null;
+    let conflictsController: ConflictsPageController | null = null;
+    let conflictsStackPage: any = null;
+
+    const syncConflictsBadge = (snapshot: KeybindingSnapshot): void => {
+        if (!conflictsStackPage)
+            return;
+        const count = snapshot.stats.conflictingAccelerators;
+        conflictsStackPage.set_badge_number(count);
+        conflictsStackPage.set_needs_attention(count > 0);
+    };
+
+    const applySnapshot = (snapshot: KeybindingSnapshot): void => {
+        if (windowClosed)
+            return;
+        shortcutsController?.refresh(snapshot);
+        conflictsController?.refresh(snapshot);
+        syncConflictsBadge(snapshot);
+        if (overviewStatLabels)
+            updateOverviewStats(overviewStatLabels, snapshot);
+    };
+
+    const handleMutationResult = (
+        result: MutationResult,
+        successMessage?: string
+    ): void => {
+        if (windowClosed)
+            return;
+        if (!result.ok) {
+            showToast(result.error ?? _('Failed to update shortcut.'));
+            return;
+        }
+        if (successMessage)
+            showToast(successMessage);
+        applySnapshot(result.snapshot);
+    };
+
+    shortcutsController = buildShortcutsPage(
+        window,
+        appSettings,
+        service,
+        initialSnapshot,
+        () => windowClosed,
+        handleMutationResult
+    );
+    viewStack.add_titled_with_icon(
+        shortcutsController.page,
+        'shortcuts',
+        _('Shortcuts'),
+        'preferences-desktop-keyboard-shortcuts-symbolic'
+    );
+
+    conflictsController = createConflictsPage(window, initialSnapshot, {
+        onNavigateToAction: (action: ActionRecord) => {
+            if (
+                action.capability === CAPABILITIES.STATIC_READONLY &&
+                !appSettings.getShowStaticBindings()
+            ) {
+                appSettings.setShowStaticBindings(true);
+            }
+            shortcutsController?.focusAction(action);
+            viewStack.set_visible_child_name('shortcuts');
+        },
+        onRemoveBinding: (action: ActionRecord, accel: string) => {
+            const result = service.removeBinding(action.id, accel);
+            handleMutationResult(
+                result,
+                `Removed shortcut from "${action.title}"`
+            );
+        },
+    });
+    conflictsStackPage = viewStack.add_titled_with_icon(
+        conflictsController.page,
+        'conflicts',
+        _('Conflicts'),
+        'dialog-warning-symbolic'
+    );
+    syncConflictsBadge(initialSnapshot);
+
+    const overview = buildOverviewPage(
+        window,
+        appSettings,
+        service,
+        initialSnapshot,
+        () => windowClosed,
+        ioCancellable,
+        () => backupOperationActive,
+        (active: boolean) => {
+            backupOperationActive = active;
+        },
+        applySnapshot,
+        showToast
+    );
+    overviewStatLabels = overview.labels;
+    viewStack.add_titled_with_icon(
+        overview.page,
+        'overview',
+        _('Overview'),
+        'preferences-system-symbolic'
+    );
+
+    const viewSwitcher = new Adw.ViewSwitcher({
+        stack: viewStack,
+        policy: Adw.ViewSwitcherPolicy.WIDE,
+    });
+    const windowTitle = new Adw.WindowTitle({
+        title: APP_NAME,
+    });
+    const titleStack = new Gtk.Stack({
+        hhomogeneous: false,
+        vhomogeneous: false,
+    });
+    titleStack.add_named(viewSwitcher, 'switcher');
+    titleStack.add_named(windowTitle, 'title');
+    titleStack.set_visible_child_name('switcher');
+
+    const headerBar = new Adw.HeaderBar({
+        title_widget: titleStack,
+    });
+
+    const primaryMenu = new Gio.Menu();
+    primaryMenu.append(_('About MultiBind'), 'app.about');
+    primaryMenu.append(_('Quit'), 'app.quit');
+
+    const menuButton = new Gtk.MenuButton({
+        icon_name: 'open-menu-symbolic',
+        menu_model: primaryMenu,
+        tooltip_text: _('Main Menu'),
+        primary: true,
+    });
+    headerBar.pack_end(menuButton);
+
+    const viewSwitcherBar = new Adw.ViewSwitcherBar({
+        stack: viewStack,
+        reveal: false,
+    });
+
+    const toolbarView = new Adw.ToolbarView();
+    toolbarView.add_top_bar(headerBar);
+    toolbarView.add_bottom_bar(viewSwitcherBar);
+    toolbarView.set_content(toastOverlay);
+    window.set_content(toolbarView);
+
+    const narrowBreakpoint = new Adw.Breakpoint({
+        condition: Adw.BreakpointCondition.parse('max-width: 600sp'),
+    });
+    narrowBreakpoint.add_setter(titleStack, 'visible-child-name', 'title');
+    narrowBreakpoint.add_setter(viewSwitcherBar, 'reveal', true);
+    window.add_breakpoint(narrowBreakpoint);
+
+    const shortcutController = new Gtk.ShortcutController();
+    shortcutController.set_scope(Gtk.ShortcutScope.MANAGED);
+    shortcutController.add_shortcut(
+        new Gtk.Shortcut({
+            trigger: Gtk.ShortcutTrigger.parse_string('<Primary>f'),
+            action: Gtk.CallbackAction.new(() => {
+                viewStack.set_visible_child_name('shortcuts');
+                shortcutsController?.focusSearch();
+                return true;
+            }),
+        })
+    );
+    window.add_controller(shortcutController);
+
+    let refreshTimerId: number | null = null;
+    const scheduleRefresh = (): void => {
+        if (windowClosed)
+            return;
+        if (refreshTimerId !== null)
+            GLib.Source.remove(refreshTimerId);
+
+        refreshTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+            refreshTimerId = null;
+            if (!windowClosed)
+                applySnapshot(service.loadAll());
+            return GLib.SOURCE_REMOVE;
+        });
+    };
+
+    const disposeWatch = service.watch(() => {
+        scheduleRefresh();
+    });
+
+    const disposeStaticSignal = appSettings.onShowStaticBindingsChanged(() => {
+        if (!windowClosed)
+            shortcutsController?.renderList(true);
+    });
+
+    window.connect('close-request', () => {
+        windowClosed = true;
+        ioCancellable.cancel();
+        disposeStaticSignal();
+        appSettings.dispose();
+        disposeWatch();
+        shortcutsController?.dispose();
+        conflictsController?.dispose();
+        if (refreshTimerId !== null) {
+            GLib.Source.remove(refreshTimerId);
+            refreshTimerId = null;
+        }
+        return false;
+    });
+
+    return window;
+}

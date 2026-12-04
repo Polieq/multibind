@@ -9,11 +9,14 @@ import {
     type ActionRecord,
     type Capability,
 } from '../core/keybindingModel.js';
+import {isCustomActionComplete} from '../core/keybindingService.js';
 
 export interface ActionRowCallbacks {
     onAdd?: (action: ActionRecord) => void;
     onRemove?: (action: ActionRecord, accelerator: string) => void;
     onReset?: (action: ActionRecord) => void;
+    onEditCustom?: (action: ActionRecord) => void;
+    onDeleteCustom?: (action: ActionRecord) => void;
     onExpandedChange?: (actionId: string, expanded: boolean) => void;
 }
 
@@ -46,11 +49,21 @@ function buildSubtitle(
     action: ActionRecord,
     conflicts: readonly ActionConflict[]
 ): string {
-    const subtitleParts = [`${action.schemaId} · ${action.key}`];
+    const subtitleParts: string[] = [];
 
-    const capText = capabilityBadgeText(action.capability);
-    if (capText)
-        subtitleParts.push(capText);
+    if (action.capability === CAPABILITIES.CUSTOM_MULTI) {
+        const commandText = action.command?.trim()
+            ? action.command.trim()
+            : 'Missing command';
+        subtitleParts.push(commandText);
+        if (!action.customName?.trim())
+            subtitleParts.push('Missing name');
+    } else {
+        subtitleParts.push(`${action.schemaId} · ${action.key}`);
+        const capText = capabilityBadgeText(action.capability);
+        if (capText)
+            subtitleParts.push(capText);
+    }
 
     if (conflicts.length > 0) {
         const names = conflicts
@@ -76,6 +89,9 @@ function buildRenderSignature(
         action.title,
         action.description,
         action.capability,
+        action.customName,
+        action.command,
+        action.customPaths,
         action.isModified,
         action.bindings,
         conflictKey,
@@ -191,18 +207,27 @@ function createBindingChildRow(
 function createControlsChildRow(
     getAction: () => ActionRecord,
     callbacks?: ActionRowCallbacks
-): {row: any; addButton: any; resetButton: any; sync: (action: ActionRecord) => void} {
+): {row: any; sync: (action: ActionRecord) => void} {
     const controlsRow = new Adw.ActionRow({
         activatable: false,
     });
 
-    const buttonBox = new Gtk.Box({
-        orientation: Gtk.Orientation.HORIZONTAL,
-        spacing: 8,
-        valign: Gtk.Align.CENTER,
-        margin_top: 6,
-        margin_bottom: 6,
-    });
+    const buttonBox =
+        typeof Adw.WrapBox === 'function'
+            ? new Adw.WrapBox({
+                  child_spacing: 8,
+                  line_spacing: 8,
+                  valign: Gtk.Align.CENTER,
+                  margin_top: 6,
+                  margin_bottom: 6,
+              })
+            : new Gtk.Box({
+                  orientation: Gtk.Orientation.HORIZONTAL,
+                  spacing: 8,
+                  valign: Gtk.Align.CENTER,
+                  margin_top: 6,
+                  margin_bottom: 6,
+              });
 
     const addButton = new Gtk.Button({
         label: 'Add Shortcut…',
@@ -214,33 +239,73 @@ function createControlsChildRow(
     });
     buttonBox.append(addButton);
 
-    const resetButton = new Gtk.Button({
-        label: 'Reset to Default',
-        valign: Gtk.Align.CENTER,
-    });
-    resetButton.connect('clicked', () => {
-        callbacks?.onReset?.(getAction());
-    });
-    buttonBox.append(resetButton);
+    const isCustom = getAction().capability === CAPABILITIES.CUSTOM_MULTI;
+    let sync: (action: ActionRecord) => void;
 
-    const sync = (action: ActionRecord): void => {
-        if (!action.isModified && typeof resetButton.has_focus === 'function' && resetButton.has_focus())
-            addButton.grab_focus();
-        resetButton.set_sensitive(action.isModified);
-        resetButton.set_tooltip_text(
-            action.isModified
-                ? 'Restore this action to its GSettings schema default'
-                : 'Already using the GSettings schema default'
-        );
-    };
+    if (isCustom) {
+        const editButton = new Gtk.Button({
+            label: 'Edit Command…',
+            valign: Gtk.Align.CENTER,
+        });
+        editButton.connect('clicked', () => {
+            callbacks?.onEditCustom?.(getAction());
+        });
+        buttonBox.append(editButton);
+
+        const deleteButton = new Gtk.Button({
+            label: 'Delete Command',
+            valign: Gtk.Align.CENTER,
+        });
+        deleteButton.add_css_class('destructive-action');
+        deleteButton.connect('clicked', () => {
+            callbacks?.onDeleteCustom?.(getAction());
+        });
+        buttonBox.append(deleteButton);
+
+        sync = (action: ActionRecord): void => {
+            const complete = isCustomActionComplete(action);
+            if (!complete && typeof addButton.has_focus === 'function' && addButton.has_focus())
+                editButton.grab_focus();
+            addButton.set_sensitive(complete);
+            addButton.set_tooltip_text(
+                complete
+                    ? 'Add an alternative shortcut'
+                    : 'Set a name and command before adding shortcuts'
+            );
+        };
+    } else {
+        const resetButton = new Gtk.Button({
+            label: 'Reset to Default',
+            valign: Gtk.Align.CENTER,
+        });
+        resetButton.connect('clicked', () => {
+            callbacks?.onReset?.(getAction());
+        });
+        buttonBox.append(resetButton);
+
+        sync = (action: ActionRecord): void => {
+            if (!action.isModified && typeof resetButton.has_focus === 'function' && resetButton.has_focus())
+                addButton.grab_focus();
+            resetButton.set_sensitive(action.isModified);
+            resetButton.set_tooltip_text(
+                action.isModified
+                    ? 'Restore this action to its GSettings schema default'
+                    : 'Already using the GSettings schema default'
+            );
+        };
+    }
 
     sync(getAction());
     controlsRow.add_prefix(buttonBox);
-    return {row: controlsRow, addButton, resetButton, sync};
+    return {row: controlsRow, sync};
 }
 
 export function shouldUseExpander(action: ActionRecord): boolean {
-    return action.capability === CAPABILITIES.MULTI || action.bindings.length > 1;
+    return (
+        action.capability === CAPABILITIES.MULTI ||
+        action.capability === CAPABILITIES.CUSTOM_MULTI ||
+        action.bindings.length > 1
+    );
 }
 
 /**
@@ -253,7 +318,9 @@ export function createActionRowController(
     initialConflicts: readonly ActionConflict[] = [],
     options: ActionRowOptions = {}
 ): ActionRowController {
-    const isEditable = initialAction.capability === CAPABILITIES.MULTI;
+    const isEditable =
+        initialAction.capability === CAPABILITIES.MULTI ||
+        initialAction.capability === CAPABILITIES.CUSTOM_MULTI;
     const isExpander = shouldUseExpander(initialAction);
 
     const suffixBox = new Gtk.Box({

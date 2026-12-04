@@ -1,4 +1,4 @@
-// GNOME Shell & GJS ESM Module Declarations
+// GJS ESM Module Declarations
 
 declare class TextEncoder {
     encode(input?: string): Uint8Array;
@@ -7,6 +7,10 @@ declare class TextEncoder {
 declare class TextDecoder {
     constructor(label?: string);
     decode(input?: Uint8Array): string;
+}
+
+interface ImportMeta {
+    readonly url: string;
 }
 
 declare module 'gi://Gio?version=2.0' {
@@ -34,60 +38,22 @@ declare module 'gi://Adw?version=1' {
     export default Adw;
 }
 
-declare module 'gi://St' {
-    const St: any;
-    export default St;
+declare module 'gettext' {
+    export function bindtextdomain(domainName: string, dirName: string): string;
+    export function textdomain(domainName?: string): string;
+    export function gettext(msgId: string): string;
 }
 
-declare module 'resource:///org/gnome/shell/ui/main.js' {
-    export const panel: any;
-    export function notify(title: string, msg: string): void;
-}
-
-declare module 'resource:///org/gnome/shell/ui/panelMenu.js' {
-    export class Button {
-        constructor(menuAlignment: number, nameText: string, dontCreateMenu?: boolean);
-        menu: any;
-        add_child(child: any): void;
-        connect(signal: string, callback: (...args: any[]) => any): number;
-        destroy(): void;
-    }
-}
-
-declare module 'resource:///org/gnome/shell/ui/popupMenu.js' {
-    export class PopupMenuItem {
-        constructor(text: string, params?: Record<string, unknown>);
-        label: {text: string};
-        connect(signal: string, callback: (...args: any[]) => any): number;
-        disconnect(id: number): void;
-        destroy(): void;
-    }
-
-    export class PopupSeparatorMenuItem {
-        constructor(text?: string);
-        destroy(): void;
-    }
-}
-
-declare module 'resource:///org/gnome/shell/extensions/extension.js' {
-    export function gettext(msg: string): string;
-
-    export class Extension {
-        uuid: string;
-        path: string;
-        getSettings(schema?: string): any;
-        gettext(msg: string): string;
-        openPreferences(): void;
-    }
-}
-
-declare module 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js' {
-    export function gettext(msg: string): string;
-
-    export class ExtensionPreferences {
-        uuid: string;
-        path: string;
-        getSettings(schema?: string): any;
-        gettext(msg: string): string;
-    }
+declare module 'system' {
+    export function exit(code: number): never;
+    export const programArgs: string[];
+    export const programInvocationName: string;
+    export const programPath: string | null;
+    const system: {
+        exit(code: number): never;
+        programArgs: string[];
+        programInvocationName: string;
+        programPath: string | null;
+    };
+    export default system;
 }

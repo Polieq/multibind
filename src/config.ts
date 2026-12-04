@@ -1,4 +1,5 @@
-export const EXTENSION_UUID = 'multibind@polieq';
-export const SETTINGS_SCHEMA = 'org.gnome.shell.extensions.multibind';
+export const APP_ID = 'io.github.polieq.MultiBind';
+export const SETTINGS_SCHEMA = 'io.github.polieq.MultiBind';
 export const APP_NAME = 'MultiBind';
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
+export const APP_URL = 'https://github.com/Polieq/multibind';
