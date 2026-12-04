@@ -1,6 +1,6 @@
 import GLib from 'gi://GLib?version=2.0';
 
-import {BACKUP_FORMAT, BACKUP_VERSION} from '../dist/core/backupCodec.js';
+import {BACKUP_FORMAT, BACKUP_VERSION, parseBackup} from '../dist/core/backupCodec.js';
 import {GSettingsBackend} from '../dist/core/gsettingsBackend.js';
 import {CAPABILITIES, createActionRecord} from '../dist/core/keybindingModel.js';
 import {KeybindingService, isCustomActionComplete} from '../dist/core/keybindingService.js';
@@ -599,6 +599,7 @@ export function buildKeybindingServiceSuite() {
                 {schemaId: 'media', key: 'volume-up-static', bindings: ['<Super>v']},
                 {schemaId: 'org.example.missing', key: 'foo', bindings: ['<Super>z']},
             ],
+            customCommands: [],
         };
 
         // Dry-run plan must never mutate backend
@@ -1166,6 +1167,320 @@ export function buildKeybindingServiceSuite() {
         assertEqual(service.reassignBinding(customA.id, '<Super>4').ok, true);
         assertDeepEqual([...service.getActionById(customB.id).bindings], []);
         assertDeepEqual([...service.getActionById(customA.id).bindings], ['<Super>2', '<Super>4']);
+    });
+
+    suite.test('plans and applies v2 backup imports with custom commands non-destructively', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'WM', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'media', title: 'Media', description: 'Media', schemaId: 'media'},
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
+        ];
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'close',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const wmMin = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'minimize',
+            bindings: ['<Control>h'],
+            defaultBindings: ['<Super>h'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const staticKey = createActionRecord({
+            schemaId: 'media',
+            groupId: 'media',
+            groupTitle: 'Media',
+            key: 'volume-up-static',
+            bindings: ['XF86AudioRaiseVolume'],
+            defaultBindings: ['XF86AudioRaiseVolume'],
+            capability: CAPABILITIES.STATIC_READONLY,
+            valueType: 'as',
+        });
+        const customTerm = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom0/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom0/`],
+            customName: 'Terminal',
+            title: 'Terminal',
+            command: 'ptyxis',
+            bindings: ['<Super>t'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+        const customFiles = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom1/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom1/`],
+            customName: 'Files',
+            title: 'Files',
+            command: 'nautilus',
+            bindings: ['<Control>e'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+        const customUntouched = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom2/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom2/`],
+            customName: 'Notes',
+            title: 'Notes',
+            command: 'gedit',
+            bindings: ['<Super>n'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+        const customIncomplete = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom3/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom3/`],
+            customName: '',
+            title: 'custom3',
+            command: 'orphan-cmd',
+            bindings: ['<Super>o'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose, wmMin], error: null},
+            media: {available: true, actions: [staticKey], error: null},
+            custom: {
+                available: true,
+                actions: [customTerm, customFiles, customUntouched, customIncomplete],
+                error: null,
+            },
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        const backup = {
+            format: BACKUP_FORMAT,
+            version: 2,
+            exportedAt: '2026-12-04T12:00:00.000Z',
+            entries: [
+                {schemaId: 'org.gnome.desktop.wm.keybindings', key: 'close', bindings: ['<Alt>F4', '<Super>q']},
+                {schemaId: 'org.gnome.desktop.wm.keybindings', key: 'minimize', bindings: ['<Ctrl>H']},
+                {schemaId: 'media', key: 'volume-up-static', bindings: ['<Super>v']},
+                {schemaId: 'org.example.missing', key: 'foo', bindings: ['<Super>z']},
+            ],
+            customCommands: [
+                {name: 'Terminal', command: 'ptyxis', bindings: ['<Super>t', '<Ctrl><Alt>t']},
+                {name: 'Files', command: 'nautilus', bindings: ['<Ctrl>E']},
+                {name: 'Launcher', command: 'rofi -show drun', bindings: ['<Super>space']},
+                {name: 'Scratchpad', command: 'kitty', bindings: []},
+            ],
+        };
+
+        const plan = service.planBackupImport(backup);
+        assertEqual(backend.writeCalls, 0);
+        assertEqual(backend.createCalls, 0);
+        assertEqual(plan.changes.length, 1);
+        assertEqual(plan.unchanged.length, 1);
+        assertEqual(plan.skipped.length, 2);
+        assertEqual(plan.customUpdates.length, 1);
+        assertEqual(plan.customUpdates[0].action.id, customTerm.id);
+        assertDeepEqual([...plan.customUpdates[0].nextBindings], ['<Super>t', '<Ctrl><Alt>t']);
+        assertEqual(plan.customUnchanged.length, 1);
+        assertEqual(plan.customUnchanged[0].id, customFiles.id);
+        assertDeepEqual(plan.customCreates, [
+            {name: 'Launcher', command: 'rofi -show drun', bindings: ['<Super>space']},
+            {name: 'Scratchpad', command: 'kitty', bindings: []},
+        ]);
+
+        const result = service.applyBackupImport(backup);
+        assertEqual(result.ok, true);
+        assertEqual(result.applied, 1);
+        assertEqual(result.customUpdated, 1);
+        assertEqual(result.customCreated, 2);
+        assertEqual(result.unchanged, 2);
+        assertEqual(result.skipped, 2);
+        assertEqual(result.errors.length, 0);
+        assertEqual(backend.writeCalls, 2);
+        assertEqual(backend.createCalls, 2);
+
+        assertDeepEqual([...service.getActionById(wmClose.id).bindings], ['<Alt>F4', '<Super>q']);
+        assertDeepEqual([...service.getActionById(customTerm.id).bindings], ['<Super>t', '<Ctrl><Alt>t']);
+        assertDeepEqual([...service.getActionById(customFiles.id).bindings], ['<Control>e']);
+        assertDeepEqual([...service.getActionById(customUntouched.id).bindings], ['<Super>n']);
+        assertDeepEqual([...service.getActionById(customIncomplete.id).bindings], ['<Super>o']);
+
+        const launcher = result.snapshot.actions.find(
+            a => a.customName === 'Launcher' && a.command === 'rofi -show drun'
+        );
+        assert(Boolean(launcher), 'expected Launcher custom command to be created');
+        assertDeepEqual([...launcher.bindings], ['<Super>space']);
+
+        const scratchpad = result.snapshot.actions.find(
+            a => a.customName === 'Scratchpad' && a.command === 'kitty'
+        );
+        assert(Boolean(scratchpad), 'expected Scratchpad custom command to be created');
+        assertDeepEqual([...scratchpad.bindings], []);
+        assertEqual(result.snapshot.stats.customCommands, 6);
+    });
+
+    suite.test('imports v1 backups cleanly with zero custom command creations or updates', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'WM', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
+        ];
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'close',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const customTerm = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom0/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom0/`],
+            customName: 'Terminal',
+            title: 'Terminal',
+            command: 'ptyxis',
+            bindings: ['<Super>t'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose], error: null},
+            custom: {available: true, actions: [customTerm], error: null},
+        });
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        const parsed = parseBackup(JSON.stringify({
+            format: BACKUP_FORMAT,
+            version: 1,
+            exportedAt: '2026-12-04T00:00:00.000Z',
+            entries: [
+                {schemaId: 'org.gnome.desktop.wm.keybindings', key: 'close', bindings: ['<Alt>F4', '<Super>q']},
+            ],
+        }));
+        assertEqual(parsed.ok, true);
+
+        const plan = service.planBackupImport(parsed.backup);
+        assertEqual(plan.changes.length, 1);
+        assertEqual(plan.customCreates.length, 0);
+        assertEqual(plan.customUpdates.length, 0);
+        assertEqual(plan.customUnchanged.length, 0);
+
+        const result = service.applyBackupImport(parsed.backup);
+        assertEqual(result.ok, true);
+        assertEqual(result.applied, 1);
+        assertEqual(result.customCreated, 0);
+        assertEqual(result.customUpdated, 0);
+        assertEqual(result.unchanged, 0);
+        assertEqual(result.skipped, 0);
+        assertDeepEqual([...service.getActionById(wmClose.id).bindings], ['<Alt>F4', '<Super>q']);
+        assertDeepEqual([...service.getActionById(customTerm.id).bindings], ['<Super>t']);
+    });
+
+    suite.test('captures per-item errors during applyBackupImport across built-in and custom operations', () => {
+        const catalog = [
+            {groupId: 'wm', title: 'WM', description: 'WM', schemaId: 'org.gnome.desktop.wm.keybindings'},
+            {groupId: 'custom', title: 'Custom', description: 'Custom', schemaId: CUSTOM_SCHEMA_ID},
+        ];
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'close',
+            bindings: ['<Alt>F4'],
+            defaultBindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const customTerm = createActionRecord({
+            schemaId: CUSTOM_SCHEMA_ID,
+            groupId: 'custom',
+            groupTitle: 'Custom',
+            key: 'binding',
+            path: `${CUSTOM_PATH_PREFIX}custom0/`,
+            customPaths: [`${CUSTOM_PATH_PREFIX}custom0/`],
+            customName: 'Terminal',
+            title: 'Terminal',
+            command: 'ptyxis',
+            bindings: ['<Super>t'],
+            capability: CAPABILITIES.CUSTOM_MULTI,
+            valueType: 's',
+        });
+
+        const backend = new MockBackend({
+            wm: {available: true, actions: [wmClose], error: null},
+            custom: {available: true, actions: [customTerm], error: null},
+        });
+        const origWrite = backend.writeBindings.bind(backend);
+        backend.writeBindings = (action, bindings) => {
+            if (action.id === customTerm.id)
+                throw new Error('simulated write error');
+            origWrite(action, bindings);
+        };
+        const origCreate = backend.createCustomCommand.bind(backend);
+        backend.createCustomCommand = (name, command, bindings) => {
+            if (name === 'Broken')
+                throw new Error('simulated create error');
+            return origCreate(name, command, bindings);
+        };
+
+        const service = new KeybindingService(backend, catalog);
+        service.loadAll();
+
+        const backup = {
+            format: BACKUP_FORMAT,
+            version: 2,
+            exportedAt: '2026-12-04T12:00:00.000Z',
+            entries: [
+                {schemaId: 'org.gnome.desktop.wm.keybindings', key: 'close', bindings: ['<Alt>F4', '<Super>q']},
+            ],
+            customCommands: [
+                {name: 'Terminal', command: 'ptyxis', bindings: ['<Super>t', '<Ctrl><Alt>t']},
+                {name: 'Broken', command: 'broken', bindings: ['<Super>b']},
+                {name: 'Working', command: 'working', bindings: ['<Super>w']},
+            ],
+        };
+
+        const result = service.applyBackupImport(backup);
+        assertEqual(result.ok, false);
+        assertEqual(result.applied, 1);
+        assertEqual(result.customUpdated, 0);
+        assertEqual(result.customCreated, 1);
+        assertEqual(result.errors.length, 2);
+        assert(result.errors[0].includes('simulated write error'));
+        assert(result.errors[1].includes('simulated create error'));
+        assertDeepEqual([...service.getActionById(wmClose.id).bindings], ['<Alt>F4', '<Super>q']);
+        assertDeepEqual([...service.getActionById(customTerm.id).bindings], ['<Super>t']);
+        assert(
+            Boolean(result.snapshot.actions.find(a => a.customName === 'Working')),
+            'expected Working custom command to succeed despite sibling error'
+        );
     });
 
     return suite;

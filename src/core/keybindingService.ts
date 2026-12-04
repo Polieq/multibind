@@ -75,15 +75,31 @@ export interface BackupImportSkip {
     readonly reason: 'not-found' | 'not-writable';
 }
 
+export interface BackupImportCustomCreate {
+    readonly name: string;
+    readonly command: string;
+    readonly bindings: readonly string[];
+}
+
+export interface BackupImportCustomUpdate {
+    readonly action: ActionRecord;
+    readonly nextBindings: readonly string[];
+}
+
 export interface BackupImportPlan {
     readonly changes: readonly BackupImportChange[];
     readonly unchanged: readonly ActionRecord[];
     readonly skipped: readonly BackupImportSkip[];
+    readonly customCreates: readonly BackupImportCustomCreate[];
+    readonly customUpdates: readonly BackupImportCustomUpdate[];
+    readonly customUnchanged: readonly ActionRecord[];
 }
 
 export interface BackupImportResult {
     readonly ok: boolean;
     readonly applied: number;
+    readonly customCreated: number;
+    readonly customUpdated: number;
     readonly unchanged: number;
     readonly skipped: number;
     readonly errors: readonly string[];
@@ -615,11 +631,20 @@ export class KeybindingService {
         const changes: BackupImportChange[] = [];
         const unchanged: ActionRecord[] = [];
         const skipped: BackupImportSkip[] = [];
+        const customCreates: BackupImportCustomCreate[] = [];
+        const customUpdates: BackupImportCustomUpdate[] = [];
+        const customUnchanged: ActionRecord[] = [];
 
         const fixedById = new Map<string, ActionRecord>();
+        const customByIdentity = new Map<string, ActionRecord>();
         for (const action of this._actions) {
             if (action.path === null)
                 fixedById.set(`${action.schemaId}:${action.key}`, action);
+            if (action.capability === CAPABILITIES.CUSTOM_MULTI && this._isCompleteCustom(action)) {
+                const identity = `${action.customName!.trim()}\0${action.command!.trim()}`;
+                if (!customByIdentity.has(identity))
+                    customByIdentity.set(identity, action);
+            }
         }
 
         for (const entry of backup.entries) {
@@ -652,21 +677,75 @@ export class KeybindingService {
             }
         }
 
-        return {changes, unchanged, skipped};
+        for (const customEntry of backup.customCommands ?? []) {
+            const name = customEntry.name.trim();
+            const command = customEntry.command.trim();
+            const existing = customByIdentity.get(`${name}\0${command}`);
+            if (!existing) {
+                customCreates.push({
+                    name,
+                    command,
+                    bindings: [...customEntry.bindings],
+                });
+                continue;
+            }
+
+            if (areBindingsEqual(existing.bindings, customEntry.bindings)) {
+                customUnchanged.push(existing);
+            } else {
+                customUpdates.push({
+                    action: existing,
+                    nextBindings: [...customEntry.bindings],
+                });
+            }
+        }
+
+        return {
+            changes,
+            unchanged,
+            skipped,
+            customCreates,
+            customUpdates,
+            customUnchanged,
+        };
+    }
+
+    private _applyBindingUpdates(
+        items: readonly {readonly action: ActionRecord; readonly nextBindings: readonly string[]}[],
+        errors: string[]
+    ): number {
+        let count = 0;
+        for (const item of items) {
+            try {
+                this._backend.writeBindings(item.action, item.nextBindings);
+                count++;
+            } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                errors.push(`${item.action.id}: ${message}`);
+            }
+        }
+        return count;
     }
 
     applyBackupImport(backup: KeybindingBackup): BackupImportResult {
         const plan = this.planBackupImport(backup);
-        let applied = 0;
         const errors: string[] = [];
 
-        for (const change of plan.changes) {
+        const applied = this._applyBindingUpdates(plan.changes, errors);
+        const customUpdated = this._applyBindingUpdates(plan.customUpdates, errors);
+        let customCreated = 0;
+
+        for (const create of plan.customCreates) {
             try {
-                this._backend.writeBindings(change.action, change.nextBindings);
-                applied++;
+                this._backend.createCustomCommand(
+                    create.name,
+                    create.command,
+                    create.bindings
+                );
+                customCreated++;
             } catch (err) {
                 const message = err instanceof Error ? err.message : String(err);
-                errors.push(`${change.action.id}: ${message}`);
+                errors.push(`custom:${create.name} (${create.command}): ${message}`);
             }
         }
 
@@ -674,7 +753,9 @@ export class KeybindingService {
         return {
             ok: errors.length === 0,
             applied,
-            unchanged: plan.unchanged.length,
+            customCreated,
+            customUpdated,
+            unchanged: plan.unchanged.length + plan.customUnchanged.length,
             skipped: plan.skipped.length,
             errors,
             snapshot,

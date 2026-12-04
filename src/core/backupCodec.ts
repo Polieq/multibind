@@ -6,7 +6,7 @@ import {
 import type {KeybindingSnapshot} from './keybindingService.js';
 
 export const BACKUP_FORMAT = 'multibind-keybindings-backup';
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 export interface KeybindingBackupEntry {
     readonly schemaId: string;
@@ -14,11 +14,18 @@ export interface KeybindingBackupEntry {
     readonly bindings: readonly string[];
 }
 
+export interface CustomCommandBackupEntry {
+    readonly name: string;
+    readonly command: string;
+    readonly bindings: readonly string[];
+}
+
 export interface KeybindingBackup {
     readonly format: typeof BACKUP_FORMAT;
-    readonly version: typeof BACKUP_VERSION;
+    readonly version: 1 | 2;
     readonly exportedAt: string;
     readonly entries: readonly KeybindingBackupEntry[];
+    readonly customCommands: readonly CustomCommandBackupEntry[];
 }
 
 export type ParseBackupResult =
@@ -41,15 +48,129 @@ function deduplicateBindings(rawBindings: readonly string[]): string[] {
     return result;
 }
 
+function failParse(error: string): ParseBackupResult {
+    return {ok: false, backup: null, error};
+}
+
+function validateBindingList(
+    rawBindings: unknown,
+    entryLabel: string
+): {ok: true; bindings: string[]} | {ok: false; error: string} {
+    if (!Array.isArray(rawBindings))
+        return {ok: false, error: `${entryLabel} must have a bindings array.`};
+
+    for (const item of rawBindings) {
+        if (typeof item !== 'string')
+            return {ok: false, error: `${entryLabel} contains a non-string binding.`};
+    }
+
+    return {ok: true, bindings: deduplicateBindings(rawBindings as string[])};
+}
+
+function parseBackupEntries(
+    rawEntries: unknown
+): {ok: true; entries: KeybindingBackupEntry[]} | {ok: false; error: string} {
+    if (!Array.isArray(rawEntries))
+        return {ok: false, error: 'Backup "entries" must be an array.'};
+
+    const seenKeys = new Set<string>();
+    const entries: KeybindingBackupEntry[] = [];
+
+    for (let i = 0; i < rawEntries.length; i++) {
+        const rawEntry = rawEntries[i];
+        if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry))
+            return {ok: false, error: `Backup entry #${i + 1} must be an object.`};
+
+        const entry = rawEntry as Record<string, unknown>;
+        const schemaId = typeof entry.schemaId === 'string' ? entry.schemaId.trim() : '';
+        const key = typeof entry.key === 'string' ? entry.key.trim() : '';
+
+        if (!schemaId || !key) {
+            return {
+                ok: false,
+                error: `Backup entry #${i + 1} is missing a valid schemaId or key.`,
+            };
+        }
+
+        const entryId = `${schemaId}:${key}`;
+        if (seenKeys.has(entryId))
+            return {ok: false, error: `Duplicate backup entry for "${entryId}".`};
+        seenKeys.add(entryId);
+
+        const validatedBindings = validateBindingList(entry.bindings, `Backup entry "${entryId}"`);
+        if (!validatedBindings.ok)
+            return validatedBindings;
+
+        entries.push({
+            schemaId,
+            key,
+            bindings: validatedBindings.bindings,
+        });
+    }
+
+    return {ok: true, entries};
+}
+
+function parseBackupCustomCommands(
+    rawCustomCommands: unknown
+): {ok: true; customCommands: CustomCommandBackupEntry[]} | {ok: false; error: string} {
+    if (!Array.isArray(rawCustomCommands))
+        return {ok: false, error: 'Backup "customCommands" must be an array.'};
+
+    const seenIdentities = new Set<string>();
+    const customCommands: CustomCommandBackupEntry[] = [];
+
+    for (let i = 0; i < rawCustomCommands.length; i++) {
+        const rawCustom = rawCustomCommands[i];
+        if (!rawCustom || typeof rawCustom !== 'object' || Array.isArray(rawCustom))
+            return {ok: false, error: `Backup custom command #${i + 1} must be an object.`};
+
+        const custom = rawCustom as Record<string, unknown>;
+        const name = typeof custom.name === 'string' ? custom.name.trim() : '';
+        const command = typeof custom.command === 'string' ? custom.command.trim() : '';
+
+        if (!name || !command) {
+            return {
+                ok: false,
+                error: `Backup custom command #${i + 1} is missing a valid name or command.`,
+            };
+        }
+
+        const identity = `${name}\0${command}`;
+        if (seenIdentities.has(identity)) {
+            return {
+                ok: false,
+                error: `Duplicate backup custom command for "${name}" (${command}).`,
+            };
+        }
+        seenIdentities.add(identity);
+
+        const validatedBindings = validateBindingList(
+            custom.bindings,
+            `Backup custom command "${name}"`
+        );
+        if (!validatedBindings.ok)
+            return validatedBindings;
+
+        customCommands.push({
+            name,
+            command,
+            bindings: validatedBindings.bindings,
+        });
+    }
+
+    return {ok: true, customCommands};
+}
+
 /**
- * Create a versioned backup object containing all multi-binding (`as`)
- * GNOME keybinding actions sorted deterministically by schemaId and key.
+ * Create a versioned v2 backup object containing all multi-binding (`as`)
+ * GNOME keybinding actions and complete custom commands sorted deterministically.
  */
 export function createBackup(
     snapshot: KeybindingSnapshot,
     exportedAt: string = new Date().toISOString()
 ): KeybindingBackup {
-    const multiActions = snapshot.actions
+    const entries: KeybindingBackupEntry[] = snapshot.actions
         .filter(
             action =>
                 action.capability === CAPABILITIES.MULTI &&
@@ -59,19 +180,35 @@ export function createBackup(
         .sort((a, b) => {
             const schemaCmp = a.schemaId.localeCompare(b.schemaId);
             return schemaCmp !== 0 ? schemaCmp : a.key.localeCompare(b.key);
-        });
+        })
+        .map(action => ({
+            schemaId: action.schemaId,
+            key: action.key,
+            bindings: deduplicateBindings(action.bindings),
+        }));
 
-    const entries: KeybindingBackupEntry[] = multiActions.map(action => ({
-        schemaId: action.schemaId,
-        key: action.key,
-        bindings: deduplicateBindings(action.bindings),
-    }));
+    const customCommands: CustomCommandBackupEntry[] = snapshot.actions
+        .filter(
+            action =>
+                action.capability === CAPABILITIES.CUSTOM_MULTI &&
+                Boolean(action.customName?.trim() && action.command?.trim())
+        )
+        .map(action => ({
+            name: action.customName!.trim(),
+            command: action.command!.trim(),
+            bindings: deduplicateBindings(action.bindings),
+        }))
+        .sort((a, b) => {
+            const nameCmp = a.name.localeCompare(b.name);
+            return nameCmp !== 0 ? nameCmp : a.command.localeCompare(b.command);
+        });
 
     return {
         format: BACKUP_FORMAT,
         version: BACKUP_VERSION,
         exportedAt,
         entries,
+        customCommands,
     };
 }
 
@@ -87,115 +224,56 @@ export function serializeBackup(
 }
 
 /**
- * Parse and strictly validate a JSON backup string.
+ * Parse and strictly validate a v1 or v2 JSON backup string.
  */
 export function parseBackup(rawJson: string): ParseBackupResult {
     if (typeof rawJson !== 'string' || rawJson.trim() === '')
-        return {ok: false, backup: null, error: 'Backup file is empty.'};
+        return failParse('Backup file is empty.');
 
     let parsed: unknown;
     try {
         parsed = JSON.parse(rawJson);
     } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        return {ok: false, backup: null, error: `Invalid JSON: ${message}`};
+        return failParse(`Invalid JSON: ${message}`);
     }
 
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-        return {ok: false, backup: null, error: 'Backup root must be a JSON object.'};
+        return failParse('Backup root must be a JSON object.');
 
     const obj = parsed as Record<string, unknown>;
-    if (obj.format !== BACKUP_FORMAT) {
-        return {
-            ok: false,
-            backup: null,
-            error: `Unrecognized backup format (expected "${BACKUP_FORMAT}").`,
-        };
-    }
+    if (obj.format !== BACKUP_FORMAT)
+        return failParse(`Unrecognized backup format (expected "${BACKUP_FORMAT}").`);
 
-    if (obj.version !== BACKUP_VERSION) {
-        return {
-            ok: false,
-            backup: null,
-            error: `Unsupported backup version: ${String(obj.version)}.`,
-        };
-    }
+    if (obj.version !== 1 && obj.version !== 2)
+        return failParse(`Unsupported backup version: ${String(obj.version)}.`);
 
-    if (!Array.isArray(obj.entries))
-        return {ok: false, backup: null, error: 'Backup "entries" must be an array.'};
-
+    const version: 1 | 2 = obj.version;
     const exportedAt =
         typeof obj.exportedAt === 'string' && obj.exportedAt.trim() !== ''
             ? obj.exportedAt.trim()
             : '';
 
-    const seenKeys = new Set<string>();
-    const entries: KeybindingBackupEntry[] = [];
+    const parsedEntries = parseBackupEntries(obj.entries);
+    if (!parsedEntries.ok)
+        return failParse(parsedEntries.error);
 
-    for (let i = 0; i < obj.entries.length; i++) {
-        const rawEntry = obj.entries[i];
-        if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
-            return {
-                ok: false,
-                backup: null,
-                error: `Backup entry #${i + 1} must be an object.`,
-            };
-        }
-
-        const entry = rawEntry as Record<string, unknown>;
-        const schemaId = typeof entry.schemaId === 'string' ? entry.schemaId.trim() : '';
-        const key = typeof entry.key === 'string' ? entry.key.trim() : '';
-
-        if (!schemaId || !key) {
-            return {
-                ok: false,
-                backup: null,
-                error: `Backup entry #${i + 1} is missing a valid schemaId or key.`,
-            };
-        }
-
-        const entryId = `${schemaId}:${key}`;
-        if (seenKeys.has(entryId)) {
-            return {
-                ok: false,
-                backup: null,
-                error: `Duplicate backup entry for "${entryId}".`,
-            };
-        }
-        seenKeys.add(entryId);
-
-        if (!Array.isArray(entry.bindings)) {
-            return {
-                ok: false,
-                backup: null,
-                error: `Backup entry "${entryId}" must have a bindings array.`,
-            };
-        }
-
-        for (const item of entry.bindings) {
-            if (typeof item !== 'string') {
-                return {
-                    ok: false,
-                    backup: null,
-                    error: `Backup entry "${entryId}" contains a non-string binding.`,
-                };
-            }
-        }
-
-        entries.push({
-            schemaId,
-            key,
-            bindings: deduplicateBindings(entry.bindings as string[]),
-        });
+    let customCommands: CustomCommandBackupEntry[] = [];
+    if (version === 2) {
+        const parsedCustom = parseBackupCustomCommands(obj.customCommands);
+        if (!parsedCustom.ok)
+            return failParse(parsedCustom.error);
+        customCommands = parsedCustom.customCommands;
     }
 
     return {
         ok: true,
         backup: {
             format: BACKUP_FORMAT,
-            version: BACKUP_VERSION,
+            version,
             exportedAt,
-            entries,
+            entries: parsedEntries.entries,
+            customCommands,
         },
         error: null,
     };
