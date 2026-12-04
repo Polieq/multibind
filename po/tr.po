@@ -5,8 +5,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibind 0.2.0\n"
-"Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
-"POT-Creation-Date: 2026-12-04 21:57+0300\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 00:51+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
 "Last-Translator: MultiBind Contributors\n"
 "Language-Team: Turkish\n"
@@ -16,26 +16,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: data/io.github.polieq.MultiBind.desktop.in:2
-#: data/io.github.polieq.MultiBind.metainfo.xml.in:7
 msgid "MultiBind"
 msgstr "MultiBind"
 
-#: data/io.github.polieq.MultiBind.desktop.in:3
 msgid ""
 "Manage multiple keyboard shortcuts for GNOME actions and custom commands"
 msgstr ""
 "GNOME eylemleri ve özel komutlar için birden fazla klavye kısayolunu yönetin"
 
-#: data/io.github.polieq.MultiBind.desktop.in:10
 msgid "keyboard;shortcuts;keybindings;hotkeys;custom;"
 msgstr "klavye;kısayollar;tuş atamaları;hızlı tuşlar;özel;"
 
-#: data/io.github.polieq.MultiBind.gschema.xml:6 src/ui/window.ts:989
 msgid "Show static hardware bindings"
 msgstr "Statik donanım atamalarını göster"
 
-#: data/io.github.polieq.MultiBind.gschema.xml:7
 msgid ""
 "Include read-only static media key bindings in the shortcut inspector for "
 "conflict visibility."
@@ -43,11 +37,9 @@ msgstr ""
 "Çakışmaları görebilmek için salt okunur statik ortam tuşu atamalarını "
 "kısayol denetçisine dahil et."
 
-#: data/io.github.polieq.MultiBind.metainfo.xml.in:8
 msgid "Manage multiple keyboard shortcuts for GNOME"
 msgstr "GNOME için birden fazla klavye kısayolunu yönetin"
 
-#: data/io.github.polieq.MultiBind.metainfo.xml.in:11
 msgid ""
 "MultiBind is a native GTK4 and libadwaita application for inspecting and "
 "managing multiple alternative keyboard shortcuts per GNOME action and custom "
@@ -57,7 +49,6 @@ msgstr ""
 "klavye kısayolunu incelemek ve yönetmek üzere geliştirilmiş yerel bir GTK4 "
 "ve libadwaita uygulamasıdır."
 
-#: data/io.github.polieq.MultiBind.metainfo.xml.in:14
 msgid ""
 "Assign multiple shortcuts to built-in GNOME window manager, shell, and media-"
 "key actions as well as custom commands, detect and resolve cross-schema "
@@ -68,11 +59,9 @@ msgstr ""
 "çakışmalarını algılayıp çözün ve sürümlendirilmiş JSON yedeklerini dışa "
 "aktarın veya geri yükleyin."
 
-#: data/io.github.polieq.MultiBind.metainfo.xml.in:20
 msgid "Poli"
 msgstr "Poli"
 
-#: data/io.github.polieq.MultiBind.metainfo.xml.in:34
 msgid ""
 "Standalone GTK4 and libadwaita release with multi-binding support for GNOME "
 "actions and custom commands, cross-schema conflict resolution, and JSON "
@@ -82,7 +71,6 @@ msgstr ""
 "çakışma çözümü ve JSON yedekleme/geri yükleme özelliklerine sahip bağımsız "
 "GTK4 ve libadwaita sürümü."
 
-#: src/main.ts:95
 msgid ""
 "Inspect and manage multiple alternative keyboard shortcuts for GNOME actions "
 "and custom commands."
@@ -90,28 +78,22 @@ msgstr ""
 "GNOME eylemleri ve özel komutlar için birden fazla alternatif klavye "
 "kısayolunu inceleyin ve yönetin."
 
-#: src/ui/actionRow.ts:43 src/ui/conflictsPage.ts:41
 msgid "Single-binding only"
 msgstr "Yalnızca tek atama"
 
-#: src/ui/actionRow.ts:45 src/ui/conflictsPage.ts:39
 msgid "Static hardware binding"
 msgstr "Statik donanım ataması"
 
-#: src/ui/actionRow.ts:58
 msgid "Missing command"
 msgstr "Eksik komut"
 
-#: src/ui/actionRow.ts:61
 msgid "Missing name"
 msgstr "Eksik ad"
 
-#: src/ui/actionRow.ts:73
 #, javascript-format
 msgid "Conflict with %s"
 msgstr "%s ile çakışıyor"
 
-#: src/ui/actionRow.ts:111
 #, javascript-format
 msgid ""
 "Shortcut conflict:\n"
@@ -120,75 +102,58 @@ msgstr ""
 "Kısayol çakışması:\n"
 "%s"
 
-#: src/ui/actionRow.ts:137 src/ui/actionRow.ts:145 src/ui/actionRow.ts:179
 msgid "Disabled"
 msgstr "Devre dışı"
 
-#: src/ui/actionRow.ts:188
 #, javascript-format
 msgid "Conflicts with %s"
 msgstr "%s ile çakışıyor"
 
-#: src/ui/actionRow.ts:196
 msgid "Remove shortcut"
 msgstr "Kısayolu kaldır"
 
-#: src/ui/actionRow.ts:234
 msgid "Add Shortcut…"
 msgstr "Kısayol Ekle…"
 
-#: src/ui/actionRow.ts:248
 msgid "Edit Command…"
 msgstr "Komutu Düzenle…"
 
-#: src/ui/actionRow.ts:257
 msgid "Delete Command"
 msgstr "Komutu Sil"
 
-#: src/ui/actionRow.ts:273
 msgid "Add an alternative shortcut"
 msgstr "Alternatif kısayol ekle"
 
-#: src/ui/actionRow.ts:274
 msgid "Set a name and command before adding shortcuts"
 msgstr "Kısayol eklemeden önce bir ad ve komut belirleyin"
 
-#: src/ui/actionRow.ts:279
 msgid "Reset to Default"
 msgstr "Varsayılana Sıfırla"
 
-#: src/ui/actionRow.ts:293
 msgid "Restore this action to its GSettings schema default"
 msgstr "Bu eylemi GSettings şema varsayılanına geri yükle"
 
-#: src/ui/actionRow.ts:294
 msgid "Already using the GSettings schema default"
 msgstr "Zaten GSettings şema varsayılanı kullanılıyor"
 
-#: src/ui/actionRow.ts:405
 msgid "No shortcuts assigned"
 msgstr "Atanmış kısayol yok"
 
-#: src/ui/conflictDialog.ts:29
 #, javascript-format
 msgid "%1$s (%2$s, static hardware binding)"
 msgstr "%1$s (%2$s, statik donanım ataması)"
 
-#: src/ui/conflictDialog.ts:31
 #, javascript-format
 msgid "%1$s (%2$s, single-binding only)"
 msgstr "%1$s (%2$s, yalnızca tek atama)"
 
-#: src/ui/conflictDialog.ts:32
 #, javascript-format
 msgid "%1$s (%2$s)"
 msgstr "%1$s (%2$s)"
 
-#: src/ui/conflictDialog.ts:59
 msgid "This shortcut is already assigned to:"
 msgstr "Bu kısayol zaten şuna atanmış:"
 
-#: src/ui/conflictDialog.ts:68
 #, javascript-format
 msgid ""
 "Choose \"Reassign\" to move it to \"%s\", or \"Keep Both\" to leave all "
@@ -197,17 +162,15 @@ msgstr ""
 "\"%s\" eylemine taşımak için \"Yeniden Ata\" seçeneğini veya tüm atamaları "
 "etkin bırakmak için \"İkisini de Koru\" seçeneğini seçin."
 
-#: src/ui/conflictDialog.ts:77
 #, javascript-format
 msgid ""
 "Choose \"Reassign\" to remove it from writable actions and add it to \"%s\" "
 "(read-only/single bindings will remain unchanged), or \"Keep Both\"."
 msgstr ""
 "Düzenlenebilir eylemlerden kaldırıp \"%s\" eylemine eklemek için \"Yeniden "
-"Ata\" seçeneğini (salt okunur/tekli atamalar değişmeden kalır) veya \"İkisini "
-"de Koru\" seçeneğini seçin."
+"Ata\" seçeneğini (salt okunur/tekli atamalar değişmeden kalır) veya "
+"\"İkisini de Koru\" seçeneğini seçin."
 
-#: src/ui/conflictDialog.ts:85
 msgid ""
 "The conflicting binding is read-only or single-binding only and cannot be "
 "reassigned automatically. You can cancel or keep both."
@@ -215,33 +178,24 @@ msgstr ""
 "Çakışan atama salt okunur veya yalnızca tek atama desteklediği için otomatik "
 "olarak yeniden atanamaz. İptal edebilir veya ikisini de koruyabilirsiniz."
 
-#: src/ui/conflictDialog.ts:91
 msgid "Shortcut Conflict Detected"
 msgstr "Kısayol Çakışması Algılandı"
 
-#: src/ui/conflictDialog.ts:103 src/ui/customCommandDialog.ts:68
-#: src/ui/shortcutCaptureDialog.ts:112 src/ui/window.ts:466
-#: src/ui/window.ts:910
 msgid "Cancel"
 msgstr "İptal"
 
-#: src/ui/conflictDialog.ts:104
 msgid "Keep Both"
 msgstr "İkisini de Koru"
 
-#: src/ui/conflictDialog.ts:106
 msgid "Reassign"
 msgstr "Yeniden Ata"
 
-#: src/ui/conflictsPage.ts:55 src/ui/window.ts:244 src/ui/window.ts:1221
 msgid "Conflicts"
 msgstr "Çakışmalar"
 
-#: src/ui/conflictsPage.ts:84
 msgid "No Shortcut Conflicts"
 msgstr "Kısayol Çakışması Yok"
 
-#: src/ui/conflictsPage.ts:86
 msgid ""
 "Every assigned keyboard shortcut is unique across all discovered GNOME "
 "schemas."
@@ -249,25 +203,21 @@ msgstr ""
 "Atanan tüm klavye kısayolları keşfedilen GNOME şemalarının tamamında "
 "benzersizdir."
 
-#: src/ui/conflictsPage.ts:97
 #, javascript-format
 msgid "%d conflicting shortcut"
 msgid_plural "%d conflicting shortcuts"
 msgstr[0] "%d çakışan kısayol"
 msgstr[1] "%d çakışan kısayol"
 
-#: src/ui/conflictsPage.ts:101
 #, javascript-format
 msgid "%d action"
 msgid_plural "%d actions"
 msgstr[0] "%d eylem"
 msgstr[1] "%d eylem"
 
-#: src/ui/conflictsPage.ts:105
 msgid "Active Shortcut Conflicts"
 msgstr "Etkin Kısayol Çakışmaları"
 
-#: src/ui/conflictsPage.ts:108
 #, javascript-format
 msgid ""
 "%1$s across %2$s. Select any action to inspect and edit it in Shortcuts."
@@ -275,148 +225,113 @@ msgstr ""
 "%2$s genelinde %1$s. Kısayollar sekmesinde incelemek ve düzenlemek için "
 "herhangi bir eylemi seçin."
 
-#: src/ui/conflictsPage.ts:126
 #, javascript-format
 msgid "%d action shares this shortcut"
 msgid_plural "%d actions share this shortcut"
 msgstr[0] "%d eylem bu kısayolu paylaşıyor"
 msgstr[1] "%d eylem bu kısayolu paylaşıyor"
 
-#: src/ui/conflictsPage.ts:175
 msgid "Remove conflicting shortcut from this action"
 msgstr "Çakışan kısayolu bu eylemden kaldır"
 
-#: src/ui/conflictsPage.ts:187
 msgid "Go to action in Shortcuts"
 msgstr "Kısayollar sekmesinde eyleme git"
 
-#: src/ui/customCommandDialog.ts:56 src/ui/customCommandDialog.ts:172
 msgid "New Custom Command"
 msgstr "Yeni Özel Komut"
 
-#: src/ui/customCommandDialog.ts:56
 msgid "Edit Custom Command"
 msgstr "Özel Komutu Düzenle"
 
-#: src/ui/customCommandDialog.ts:73
 msgid "Save"
 msgstr "Kaydet"
 
-#: src/ui/customCommandDialog.ts:109
 msgid "Command Details"
 msgstr "Komut Ayrıntıları"
 
-#: src/ui/customCommandDialog.ts:113
 msgid "Name"
 msgstr "Ad"
 
-#: src/ui/customCommandDialog.ts:120
 msgid "Command"
 msgstr "Komut"
 
-#: src/ui/customCommandDialog.ts:131
 msgid "Initial Shortcut (Optional)"
 msgstr "İlk Kısayol (İsteğe Bağlı)"
 
-#: src/ui/customCommandDialog.ts:135 src/ui/shortcutCaptureDialog.ts:50
 msgid "Shortcut"
 msgstr "Kısayol"
 
-#: src/ui/customCommandDialog.ts:136
 msgid "Assign an initial shortcut now or add more later"
 msgstr "Şimdi bir ilk kısayol atayın veya daha sonra ekleyin"
 
-#: src/ui/customCommandDialog.ts:148
 msgid "None"
 msgstr "Yok"
 
-#: src/ui/customCommandDialog.ts:153
 msgid "Set Shortcut…"
 msgstr "Kısayol Ayarla…"
 
-#: src/ui/customCommandDialog.ts:158
 msgid "Clear"
 msgstr "Temizle"
 
-#: src/ui/customCommandDialog.ts:213
 msgid "Enter a name for the custom command."
 msgstr "Özel komut için bir ad girin."
 
-#: src/ui/customCommandDialog.ts:219
 msgid "Enter a command to run."
 msgstr "Çalıştırılacak bir komut girin."
 
-#: src/ui/customCommandDialog.ts:227
 msgid "Failed to update custom command."
 msgstr "Özel komut güncellenemedi."
 
-#: src/ui/customCommandDialog.ts:230
 #, javascript-format
 msgid "Updated custom command \"%s\""
 msgstr "\"%s\" özel komutu güncellendi"
 
-#: src/ui/customCommandDialog.ts:237 src/ui/customCommandDialog.ts:260
-#: src/ui/customCommandDialog.ts:283
 msgid "Failed to create custom command."
 msgstr "Özel komut oluşturulamadı."
 
-#: src/ui/customCommandDialog.ts:240 src/ui/customCommandDialog.ts:263
 #, javascript-format
 msgid "Created custom command \"%s\""
 msgstr "\"%s\" özel komutu oluşturuldu"
 
-#: src/ui/customCommandDialog.ts:247
 #, javascript-format
 msgid "A custom command named \"%1$s\" with command \"%2$s\" already exists."
 msgstr "\"%1$s\" adında ve \"%2$s\" komutuna sahip bir özel komut zaten var."
 
-#: src/ui/customCommandDialog.ts:289
 #, javascript-format
 msgid "Created custom command \"%s\" and reassigned shortcut"
 msgstr "\"%s\" özel komutu oluşturuldu ve kısayol yeniden atandı"
 
-#: src/ui/customCommandDialog.ts:293
 #, javascript-format
 msgid "Created custom command \"%s\" (kept existing bindings)"
 msgstr "\"%s\" özel komutu oluşturuldu (mevcut atamalar korundu)"
 
-#: src/ui/i18n.ts:29
 msgid "Window Management"
 msgstr "Pencere Yönetimi"
 
-#: src/ui/i18n.ts:30
 msgid "Mutter Compositor"
 msgstr "Mutter Dizgicisi"
 
-#: src/ui/i18n.ts:31
 msgid "Wayland Sessions"
 msgstr "Wayland Oturumları"
 
-#: src/ui/i18n.ts:32
 msgid "GNOME Shell"
 msgstr "GNOME Shell"
 
-#: src/ui/i18n.ts:33
 msgid "Media & System Keys"
 msgstr "Ortam ve Sistem Tuşları"
 
-#: src/ui/i18n.ts:34
 msgid "Mutter Single-Key Bindings"
 msgstr "Mutter Tek Tuş Atamaları"
 
-#: src/ui/i18n.ts:35
 msgid "Custom Shortcuts"
 msgstr "Özel Kısayollar"
 
-#: src/ui/shortcutCaptureDialog.ts:54
 msgid "Add Shortcut"
 msgstr "Kısayol Ekle"
 
-#: src/ui/shortcutCaptureDialog.ts:54
 msgid "Set Shortcut"
 msgstr "Kısayol Ayarla"
 
-#: src/ui/shortcutCaptureDialog.ts:92
 msgid ""
 "Press a key combination to add as an alternative shortcut, or press Esc to "
 "cancel."
@@ -424,47 +339,45 @@ msgstr ""
 "Alternatif kısayol olarak eklemek için bir tuş bileşimine basın veya iptal "
 "etmek için Esc tuşuna basın."
 
-#: src/ui/shortcutCaptureDialog.ts:93
 msgid "Press a key combination to assign, or press Esc to cancel."
-msgstr "Atamak için bir tuş bileşimine basın veya iptal etmek için Esc tuşuna basın."
+msgstr ""
+"Atamak için bir tuş bileşimine basın veya iptal etmek için Esc tuşuna basın."
 
-#: src/ui/shortcutCaptureDialog.ts:260 src/ui/shortcutCaptureDialog.ts:277
+msgid ""
+"System shortcut capture is not active — shortcuts already used by GNOME may "
+"not be recorded. You can request access in Overview → Preferences."
+msgstr ""
+"Sistem kısayolu yakalama etkin değil — GNOME tarafından zaten kullanılan "
+"kısayollar kaydedilemeyebilir. Genel Bakış → Tercihler bölümünden yeniden "
+"izin isteyebilirsiniz."
+
 msgid "That key combination cannot be used as a GNOME shortcut."
 msgstr "Bu tuş bileşimi GNOME kısayolu olarak kullanılamaz."
 
-#: src/ui/shortcutCaptureDialog.ts:266
 msgid "Unable to recognize that key combination."
 msgstr "Bu tuş bileşimi tanınamadı."
 
-#: src/ui/shortcutCaptureDialog.ts:271
 msgid "Include a modifier key (Ctrl, Alt, Super, or Shift)."
 msgstr "Bir değiştirici tuş (Ctrl, Alt, Super veya Shift) ekleyin."
 
-#: src/ui/shortcutCaptureDialog.ts:282
 msgid "This shortcut is already assigned to this action."
 msgstr "Bu kısayol zaten bu eyleme atanmış."
 
-#: src/ui/window.ts:91
 msgid "JSON Backups (*.json)"
 msgstr "JSON Yedekleri (*.json)"
 
-#: src/ui/window.ts:239
 msgid "All Shortcuts"
 msgstr "Tüm Kısayollar"
 
-#: src/ui/window.ts:242
 msgid "Multiple Bindings"
 msgstr "Çoklu Atamalar"
 
-#: src/ui/window.ts:276 src/ui/window.ts:1195
 msgid "Shortcuts"
 msgstr "Kısayollar"
 
-#: src/ui/window.ts:283
 msgid "GNOME Keybindings"
 msgstr "GNOME Tuş Atamaları"
 
-#: src/ui/window.ts:285
 msgid ""
 "Inspect and edit multi-binding GNOME shortcuts and custom commands. Expand "
 "any editable action to add, remove, or edit shortcuts."
@@ -473,39 +386,31 @@ msgstr ""
 "Kısayol eklemek, kaldırmak veya düzenlemek için düzenlenebilir herhangi bir "
 "eylemi genişletin."
 
-#: src/ui/window.ts:290
 msgid "New Custom Command…"
 msgstr "Yeni Özel Komut…"
 
-#: src/ui/window.ts:311
 msgid "Category"
 msgstr "Kategori"
 
-#: src/ui/window.ts:317
 msgid "Filter by action, command, key, schema, or shortcut"
 msgstr "Eylem, komut, anahtar, şema veya kısayola göre süz"
 
-#: src/ui/window.ts:389
 #, javascript-format
 msgid "Added shortcut to \"%s\""
 msgstr "\"%s\" eylemine kısayol eklendi"
 
-#: src/ui/window.ts:405
 #, javascript-format
 msgid "Added shortcut to \"%s\" (kept existing bindings)"
 msgstr "\"%s\" eylemine kısayol eklendi (mevcut atamalar korundu)"
 
-#: src/ui/window.ts:413
 #, javascript-format
 msgid "Reassigned shortcut to \"%s\""
 msgstr "Kısayol \"%s\" eylemine yeniden atandı"
 
-#: src/ui/window.ts:429
 #, javascript-format
 msgid "Reset \"%s\" to default"
 msgstr "\"%s\" varsayılana sıfırlandı"
 
-#: src/ui/window.ts:452
 #, javascript-format
 msgid ""
 "Delete \"%1$s\" and remove its %2$d assigned shortcut from GNOME settings?"
@@ -516,161 +421,186 @@ msgstr[0] ""
 msgstr[1] ""
 "\"%1$s\" silinsin ve atanmış %2$d kısayolu GNOME ayarlarından kaldırılsın mı?"
 
-#: src/ui/window.ts:459
 #, javascript-format
 msgid "Delete \"%s\" from GNOME settings?"
 msgstr "\"%s\" GNOME ayarlarından silinsin mi?"
 
-#: src/ui/window.ts:462
 msgid "Delete Custom Command?"
 msgstr "Özel Komut Silinsin mi?"
 
-#: src/ui/window.ts:467
 msgid "Delete"
 msgstr "Sil"
 
-#: src/ui/window.ts:481
 #, javascript-format
 msgid "Deleted custom command \"%s\""
 msgstr "\"%s\" özel komutu silindi"
 
-#: src/ui/window.ts:567
 msgid "No matching shortcuts."
 msgstr "Eşleşen kısayol yok."
 
-#: src/ui/window.ts:570
 #, javascript-format
 msgid "%d discovered action"
 msgid_plural "%d discovered actions"
 msgstr[0] "%d eylem keşfedildi"
 msgstr[1] "%d eylem keşfedildi"
 
-#: src/ui/window.ts:721 src/ui/window.ts:1006
 msgid "Export Shortcuts Backup"
 msgstr "Kısayol Yedeğini Dışa Aktar"
 
-#: src/ui/window.ts:735
 #, javascript-format
 msgid "Export failed: %s"
 msgstr "Dışa aktarma başarısız: %s"
 
-#: src/ui/window.ts:761
 #, javascript-format
 msgid "Exported shortcuts backup to %s"
 msgstr "Kısayol yedeği %s dosyasına dışa aktarıldı"
 
-#: src/ui/window.ts:765
 #, javascript-format
 msgid "Failed to write backup: %s"
 msgstr "Yedek yazılamadı: %s"
 
-#: src/ui/window.ts:789 src/ui/window.ts:1033
 msgid "Import Shortcuts Backup"
 msgstr "Kısayol Yedeğini İçe Aktar"
 
-#: src/ui/window.ts:802
 #, javascript-format
 msgid "Import failed: %s"
 msgstr "İçe aktarma başarısız: %s"
 
-#: src/ui/window.ts:826
 #, javascript-format
 msgid "Failed to read backup file: %s"
 msgstr "Yedek dosyası okunamadı: %s"
 
-#: src/ui/window.ts:851
 #, javascript-format
 msgid "Backup matches current shortcuts (%1$d unchanged, %2$d skipped)"
-msgstr ""
-"Yedek mevcut kısayollarla eşleşiyor (%1$d değişmedi, %2$d atlandı)"
+msgstr "Yedek mevcut kısayollarla eşleşiyor (%1$d değişmedi, %2$d atlandı)"
 
-#: src/ui/window.ts:865
 #, javascript-format
 msgid "%d built-in shortcut action updated"
 msgid_plural "%d built-in shortcut actions updated"
 msgstr[0] "%d yerleşik kısayol eylemi güncellenecek"
 msgstr[1] "%d yerleşik kısayol eylemi güncellenecek"
 
-#: src/ui/window.ts:877
 #, javascript-format
 msgid "%d custom command created"
 msgid_plural "%d custom commands created"
 msgstr[0] "%d özel komut oluşturulacak"
 msgstr[1] "%d özel komut oluşturulacak"
 
-#: src/ui/window.ts:889
 #, javascript-format
 msgid "%d custom command updated"
 msgid_plural "%d custom commands updated"
 msgstr[0] "%d özel komut güncellenecek"
 msgstr[1] "%d özel komut güncellenecek"
 
-#: src/ui/window.ts:899
 msgid "Import Shortcuts Backup?"
 msgstr "Kısayol Yedeği İçe Aktarılsın mı?"
 
-#: src/ui/window.ts:902
 #, javascript-format
 msgid ""
 "This backup will apply: %1$s. %2$d already match and %3$d unavailable or "
 "read-only will be skipped."
 msgstr ""
-"Bu yedek şunları uygulayacak: %1$s. %2$d kayıt zaten eşleşiyor ve kullanılamayan "
-"veya salt okunur %3$d kayıt atlanacak."
+"Bu yedek şunları uygulayacak: %1$s. %2$d kayıt zaten eşleşiyor ve "
+"kullanılamayan veya salt okunur %3$d kayıt atlanacak."
 
-#: src/ui/window.ts:911
 msgid "Import"
 msgstr "İçe Aktar"
 
-#: src/ui/window.ts:927
 #, javascript-format
 msgid "%d built-in updated"
 msgstr "%d yerleşik güncellendi"
 
-#: src/ui/window.ts:929
 #, javascript-format
 msgid "%d custom created"
 msgstr "%d özel oluşturuldu"
 
-#: src/ui/window.ts:931
 #, javascript-format
 msgid "%d custom updated"
 msgstr "%d özel güncellendi"
 
-#: src/ui/window.ts:933
 msgid "0 changes"
 msgstr "0 değişiklik"
 
-#: src/ui/window.ts:938
 #, javascript-format
 msgid "Imported backup: %1$s (%2$d skipped)"
 msgstr "Yedek içe aktarıldı: %1$s (%2$d atlandı)"
 
-#: src/ui/window.ts:947
 #, javascript-format
 msgid "Imported backup (%1$s) with %2$d error"
 msgid_plural "Imported backup (%1$s) with %2$d errors"
 msgstr[0] "Yedek %2$d hata ile içe aktarıldı (%1$s)"
 msgstr[1] "Yedek %2$d hata ile içe aktarıldı (%1$s)"
 
-#: src/ui/window.ts:980 src/ui/window.ts:1244
 msgid "Overview"
 msgstr "Genel Bakış"
 
-#: src/ui/window.ts:985
 msgid "Preferences"
 msgstr "Tercihler"
 
-#: src/ui/window.ts:990
 msgid "Include read-only media-keys *-static bindings for conflict visibility"
 msgstr ""
 "Çakışma görünürlüğü için salt okunur media-keys *-static atamalarını dahil et"
 
-#: src/ui/window.ts:997
+msgid "System shortcut capture"
+msgstr "Sistem kısayolu yakalama"
+
+msgid "Checking GNOME permission status…"
+msgstr "GNOME izin durumu denetleniyor…"
+
+msgid "Request Access…"
+msgstr "Erişim İste…"
+
+msgid "Allowed — MultiBind can capture shortcuts reserved by GNOME"
+msgstr "İzin verildi — MultiBind, GNOME tarafından kullanılan kısayolları yakalayabilir"
+
+msgid "Allowed"
+msgstr "İzin Verildi"
+
+msgid ""
+"Denied — GNOME blocks system shortcuts (such as Super combinations) during "
+"capture"
+msgstr ""
+"Reddedildi — GNOME, yakalama sırasında sistem kısayollarını (ör. Super "
+"bileşimlerini) engelliyor"
+
+msgid "Denied"
+msgstr "Reddedildi"
+
+msgid ""
+"Not requested yet — GNOME will ask for permission when capturing a shortcut"
+msgstr ""
+"Henüz istenmedi — kısayol yakalarken GNOME sizden izin isteyecektir"
+
+msgid "Not Set"
+msgstr "Ayarlanmadı"
+
+msgid "Permission status unavailable on this session"
+msgstr "Bu oturumda izin durumu kullanılamıyor"
+
+msgid "Unavailable"
+msgstr "Kullanılamıyor"
+
+msgid "System shortcut capture allowed."
+msgstr "Sistem kısayolu yakalamaya izin verildi."
+
+msgid "System shortcut capture was denied."
+msgstr "Sistem kısayolu yakalama reddedildi."
+
+msgid "Permission reset. Open Add Shortcut to trigger the GNOME prompt."
+msgstr ""
+"İzin sıfırlandı. GNOME istemini açmak için Kısayol Ekle penceresini açın."
+
+#, javascript-format
+msgid "Failed to request permission: %s"
+msgstr "İzin istenemedi: %s"
+
+#, javascript-format
+msgid "Failed to reset permission: %s"
+msgstr "İzin sıfırlanamadı: %s"
+
 msgid "Backup & Recovery"
 msgstr "Yedekleme ve Kurtarma"
 
-#: src/ui/window.ts:1000
 msgid ""
 "Export or restore all multi-binding GNOME shortcuts and custom commands as "
 "JSON before making bulk changes."
@@ -678,18 +608,15 @@ msgstr ""
 "Toplu değişiklik yapmadan önce tüm çoklu atamalı GNOME kısayollarını ve özel "
 "komutları JSON olarak dışa aktarın veya geri yükleyin."
 
-#: src/ui/window.ts:1008
 msgid ""
 "Save all multi-binding shortcuts and custom commands to a versioned JSON file"
 msgstr ""
 "Tüm çoklu atamalı kısayolları ve özel komutları sürümlendirilmiş bir JSON "
 "dosyasına kaydedin"
 
-#: src/ui/window.ts:1013
 msgid "Export…"
 msgstr "Dışa Aktar…"
 
-#: src/ui/window.ts:1035
 msgid ""
 "Preview and restore multi-binding shortcuts and custom commands from a JSON "
 "backup file"
@@ -697,63 +624,48 @@ msgstr ""
 "Bir JSON yedek dosyasından çoklu atamalı kısayolları ve özel komutları "
 "önizleyip geri yükleyin"
 
-#: src/ui/window.ts:1040
 msgid "Import…"
 msgstr "İçe Aktar…"
 
-#: src/ui/window.ts:1062
 msgid "Discovery Summary"
 msgstr "Keşif Özeti"
 
-#: src/ui/window.ts:1063
 msgid "Live snapshot from installed GNOME GSettings schemas"
 msgstr "Kurulu GNOME GSettings şemalarının anlık özeti"
 
-#: src/ui/window.ts:1080
 msgid "Total discovered actions"
 msgstr "Keşfedilen toplam eylem"
 
-#: src/ui/window.ts:1084
 msgid "Multi-binding capable (as)"
 msgstr "Çoklu atama destekli (as)"
 
-#: src/ui/window.ts:1088
 msgid "Custom commands"
 msgstr "Özel komutlar"
 
-#: src/ui/window.ts:1092
 msgid "Static hardware bindings"
 msgstr "Statik donanım atamaları"
 
-#: src/ui/window.ts:1096
 msgid "Single-binding only (s)"
 msgstr "Yalnızca tek atama (s)"
 
-#: src/ui/window.ts:1100
 msgid "Actions with 2+ bindings"
 msgstr "2+ atamalı eylemler"
 
-#: src/ui/window.ts:1104
 msgid "Conflicting accelerators"
 msgstr "Çakışan kısayollar"
 
-#: src/ui/window.ts:1176
 msgid "Failed to update shortcut."
 msgstr "Kısayol güncellenemedi."
 
-#: src/ui/window.ts:1214
 #, javascript-format
 msgid "Removed shortcut from \"%s\""
 msgstr "\"%s\" eyleminden kısayol kaldırıldı"
 
-#: src/ui/window.ts:1268
 msgid "About MultiBind"
 msgstr "MultiBind Hakkında"
 
-#: src/ui/window.ts:1269
 msgid "Quit"
 msgstr "Çıkış"
 
-#: src/ui/window.ts:1274
 msgid "Main Menu"
 msgstr "Ana Menü"

@@ -53,6 +53,7 @@ ts_sources = files(
     'src/core/keybindingModel.ts',
     'src/core/keybindingService.ts',
     'src/core/schemaCatalog.ts',
+    'src/core/shortcutPermission.ts',
     'src/ui/actionRow.ts',
     'src/ui/conflictDialog.ts',
     'src/ui/conflictsPage.ts',

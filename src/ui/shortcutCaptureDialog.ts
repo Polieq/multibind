@@ -1,5 +1,6 @@
 import Adw from 'gi://Adw?version=1';
 import Gdk from 'gi://Gdk?version=4.0';
+import GLib from 'gi://GLib?version=2.0';
 import Gtk from 'gi://Gtk?version=4.0';
 import {gettext as _} from 'gettext';
 
@@ -108,6 +109,19 @@ export function openShortcutCaptureDialog({
     statusLabel.add_css_class('error');
     contentBox.append(statusLabel);
 
+    const inhibitHintLabel = new Gtk.Label({
+        label: _(
+            'System shortcut capture is not active — shortcuts already used by GNOME may not be recorded. You can request access in Overview → Preferences.'
+        ),
+        wrap: true,
+        justify: Gtk.Justification.CENTER,
+        halign: Gtk.Align.CENTER,
+        visible: false,
+    });
+    inhibitHintLabel.add_css_class('dim-label');
+    inhibitHintLabel.add_css_class('caption');
+    contentBox.append(inhibitHintLabel);
+
     const cancelButton = new Gtk.Button({
         label: _('Cancel'),
         halign: Gtk.Align.CENTER,
@@ -123,6 +137,9 @@ export function openShortcutCaptureDialog({
 
     let inhibited = false;
     let inhibitedSurface: any = null;
+    let inhibitSignalId: number | null = null;
+    let inhibitHintTimerId: number | null = null;
+    let dialogClosed = false;
     let suspendedQuitAccels: string[] | null = null;
     let suspendedApp: any = null;
 
@@ -190,6 +207,21 @@ export function openShortcutCaptureDialog({
         }
     };
 
+    const clearInhibitMonitors = (): void => {
+        if (inhibitHintTimerId !== null) {
+            GLib.Source.remove(inhibitHintTimerId);
+            inhibitHintTimerId = null;
+        }
+        if (inhibitedSurface && inhibitSignalId !== null) {
+            try {
+                inhibitedSurface.disconnect(inhibitSignalId);
+            } catch {
+                // Ignore disconnect errors during teardown
+            }
+            inhibitSignalId = null;
+        }
+    };
+
     const inhibitShortcuts = (): void => {
         suspendAppQuitAccels();
         if (inhibited)
@@ -197,10 +229,35 @@ export function openShortcutCaptureDialog({
         const surface = getToplevelSurface();
         if (surface && typeof surface.inhibit_system_shortcuts === 'function') {
             try {
+                inhibitSignalId = surface.connect('notify::shortcuts-inhibited', () => {
+                    if (dialogClosed)
+                        return;
+                    if (surface.shortcuts_inhibited) {
+                        inhibitHintLabel.set_visible(false);
+                        if (inhibitHintTimerId !== null) {
+                            GLib.Source.remove(inhibitHintTimerId);
+                            inhibitHintTimerId = null;
+                        }
+                    }
+                });
                 surface.inhibit_system_shortcuts(null);
                 inhibited = true;
                 inhibitedSurface = surface;
+
+                if (!surface.shortcuts_inhibited) {
+                    inhibitHintTimerId = GLib.timeout_add(
+                        GLib.PRIORITY_DEFAULT,
+                        400,
+                        () => {
+                            inhibitHintTimerId = null;
+                            if (!dialogClosed && !surface.shortcuts_inhibited)
+                                inhibitHintLabel.set_visible(true);
+                            return GLib.SOURCE_REMOVE;
+                        }
+                    );
+                }
             } catch {
+                clearInhibitMonitors();
                 inhibited = false;
                 inhibitedSurface = null;
             }
@@ -209,6 +266,7 @@ export function openShortcutCaptureDialog({
 
     const restoreShortcuts = (): void => {
         restoreAppQuitAccels();
+        clearInhibitMonitors();
         if (!inhibited)
             return;
         inhibited = false;
@@ -296,6 +354,7 @@ export function openShortcutCaptureDialog({
         contentBox.grab_focus();
     });
     dialog.connect('closed', () => {
+        dialogClosed = true;
         restoreShortcuts();
         captureDialogOpen = false;
     });

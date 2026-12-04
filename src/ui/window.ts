@@ -3,7 +3,7 @@ import Gio from 'gi://Gio?version=2.0';
 import GLib from 'gi://GLib?version=2.0';
 import Gtk from 'gi://Gtk?version=4.0';
 
-import {APP_NAME, SETTINGS_SCHEMA} from '../config.js';
+import {APP_ID, APP_NAME, SETTINGS_SCHEMA} from '../config.js';
 import {parseBackup, serializeBackup} from '../core/backupCodec.js';
 import {GSettingsBackend} from '../core/gsettingsBackend.js';
 import {CAPABILITIES, type ActionRecord} from '../core/keybindingModel.js';
@@ -12,6 +12,10 @@ import {
     type KeybindingSnapshot,
     type MutationResult,
 } from '../core/keybindingService.js';
+import {
+    createShortcutPermissionClient,
+    type ShortcutPermissionState,
+} from '../core/shortcutPermission.js';
 import {
     createActionRowController,
     shouldUseExpander,
@@ -975,7 +979,7 @@ function buildOverviewPage(
     setBusy: (active: boolean) => void,
     applySnapshot: (snapshot: KeybindingSnapshot) => void,
     showToast: (title: string) => void
-): {page: any; labels: OverviewStatLabels} {
+): {page: any; labels: OverviewStatLabels; dispose: () => void} {
     const page = new Adw.PreferencesPage({
         title: _('Overview'),
         icon_name: 'preferences-system-symbolic',
@@ -991,6 +995,234 @@ function buildOverviewPage(
     });
     appSettings.bindShowStaticBindings(staticRow, 'active');
     settingsGroup.add(staticRow);
+
+    const permissionClient = createShortcutPermissionClient(APP_ID);
+    let permissionState: ShortcutPermissionState = {
+        status: 'unavailable',
+        matchedKey: null,
+    };
+    let requestingPermission = false;
+    let pendingSurface: any = null;
+    let pendingSurfaceSignalId: number | null = null;
+    let pendingRequestTimerId: number | null = null;
+
+    const inhibitRow = new Adw.ActionRow({
+        title: _('System shortcut capture'),
+        subtitle: _('Checking GNOME permission status…'),
+        activatable: false,
+    });
+
+    const inhibitSuffixBox = new Gtk.Box({
+        orientation: Gtk.Orientation.HORIZONTAL,
+        spacing: 8,
+        valign: Gtk.Align.CENTER,
+    });
+
+    const inhibitStatusLabel = new Gtk.Label({
+        label: '',
+        valign: Gtk.Align.CENTER,
+    });
+    inhibitSuffixBox.append(inhibitStatusLabel);
+
+    const requestAccessButton = new Gtk.Button({
+        label: _('Request Access…'),
+        valign: Gtk.Align.CENTER,
+        visible: false,
+    });
+    requestAccessButton.add_css_class('suggested-action');
+    inhibitSuffixBox.append(requestAccessButton);
+
+    inhibitRow.add_suffix(inhibitSuffixBox);
+    settingsGroup.add(inhibitRow);
+
+    const clearPendingInhibitRequest = (restoreSurface: boolean): void => {
+        if (pendingRequestTimerId !== null) {
+            GLib.Source.remove(pendingRequestTimerId);
+            pendingRequestTimerId = null;
+        }
+        if (pendingSurface) {
+            const surface = pendingSurface;
+            const sigId = pendingSurfaceSignalId;
+            pendingSurface = null;
+            pendingSurfaceSignalId = null;
+            if (sigId !== null) {
+                try {
+                    surface.disconnect(sigId);
+                } catch {
+                    // Ignore disconnect errors during teardown
+                }
+            }
+            if (
+                restoreSurface &&
+                !(typeof surface.is_destroyed === 'function' && surface.is_destroyed()) &&
+                typeof surface.restore_system_shortcuts === 'function'
+            ) {
+                try {
+                    surface.restore_system_shortcuts();
+                } catch {
+                    // Ignore restore errors during teardown
+                }
+            }
+        }
+    };
+
+    const syncPermissionRow = (state: ShortcutPermissionState): void => {
+        permissionState = state;
+        inhibitStatusLabel.remove_css_class('success');
+        inhibitStatusLabel.remove_css_class('warning');
+        inhibitStatusLabel.remove_css_class('dim-label');
+
+        if (state.status === 'granted') {
+            inhibitRow.set_subtitle(
+                _('Allowed — MultiBind can capture shortcuts reserved by GNOME')
+            );
+            inhibitStatusLabel.set_label(_('Allowed'));
+            inhibitStatusLabel.add_css_class('success');
+            requestAccessButton.set_visible(false);
+        } else if (state.status === 'denied') {
+            inhibitRow.set_subtitle(
+                _(
+                    'Denied — GNOME blocks system shortcuts (such as Super combinations) during capture'
+                )
+            );
+            inhibitStatusLabel.set_label(_('Denied'));
+            inhibitStatusLabel.add_css_class('warning');
+            requestAccessButton.set_visible(true);
+            requestAccessButton.set_sensitive(!requestingPermission);
+        } else if (state.status === 'not-set') {
+            inhibitRow.set_subtitle(
+                _(
+                    'Not requested yet — GNOME will ask for permission when capturing a shortcut'
+                )
+            );
+            inhibitStatusLabel.set_label(_('Not Set'));
+            inhibitStatusLabel.add_css_class('dim-label');
+            requestAccessButton.set_visible(true);
+            requestAccessButton.set_sensitive(!requestingPermission);
+        } else {
+            inhibitRow.set_subtitle(_('Permission status unavailable on this session'));
+            inhibitStatusLabel.set_label(_('Unavailable'));
+            inhibitStatusLabel.add_css_class('dim-label');
+            requestAccessButton.set_visible(false);
+        }
+    };
+
+    const refreshPermissionStatus = (): void => {
+        permissionClient.lookupAsync(cancellable).then(state => {
+            if (!isClosed())
+                syncPermissionRow(state);
+        });
+    };
+
+    const disposePermissionWatch = permissionClient.watch(state => {
+        if (isClosed())
+            return;
+        const wasRequesting = requestingPermission;
+        if (wasRequesting && (state.status === 'granted' || state.status === 'denied')) {
+            clearPendingInhibitRequest(true);
+            requestingPermission = false;
+            syncPermissionRow(state);
+            showToast(
+                state.status === 'granted'
+                    ? _('System shortcut capture allowed.')
+                    : _('System shortcut capture was denied.')
+            );
+            return;
+        }
+        syncPermissionRow(state);
+    });
+
+    requestAccessButton.connect('clicked', () => {
+        if (requestingPermission || isClosed())
+            return;
+        requestingPermission = true;
+        requestAccessButton.set_sensitive(false);
+
+        const prepareReset =
+            permissionState.status === 'denied'
+                ? permissionClient.resetPermissionAsync(
+                      permissionState.matchedKey,
+                      cancellable
+                  )
+                : Promise.resolve();
+
+        prepareReset
+            .then(() => {
+                if (isClosed())
+                    return;
+
+                const surface =
+                    typeof window.get_surface === 'function'
+                        ? window.get_surface()
+                        : null;
+                if (!surface || typeof surface.inhibit_system_shortcuts !== 'function') {
+                    requestingPermission = false;
+                    refreshPermissionStatus();
+                    showToast(
+                        _(
+                            'Permission reset. Open Add Shortcut to trigger the GNOME prompt.'
+                        )
+                    );
+                    return;
+                }
+
+                clearPendingInhibitRequest(true);
+                pendingSurface = surface;
+                pendingSurfaceSignalId = surface.connect(
+                    'notify::shortcuts-inhibited',
+                    () => {
+                        if (!surface.shortcuts_inhibited)
+                            return;
+                        clearPendingInhibitRequest(true);
+                        if (!requestingPermission || isClosed())
+                            return;
+                        requestingPermission = false;
+                        syncPermissionRow({
+                            status: 'granted',
+                            matchedKey:
+                                permissionState.matchedKey ?? `${APP_ID}.desktop`,
+                        });
+                        showToast(_('System shortcut capture allowed.'));
+                    }
+                );
+
+                pendingRequestTimerId = GLib.timeout_add_seconds(
+                    GLib.PRIORITY_DEFAULT,
+                    60,
+                    () => {
+                        pendingRequestTimerId = null;
+                        clearPendingInhibitRequest(true);
+                        if (requestingPermission && !isClosed()) {
+                            requestingPermission = false;
+                            refreshPermissionStatus();
+                        }
+                        return GLib.SOURCE_REMOVE;
+                    }
+                );
+
+                try {
+                    surface.inhibit_system_shortcuts(null);
+                } catch (err) {
+                    clearPendingInhibitRequest(false);
+                    requestingPermission = false;
+                    refreshPermissionStatus();
+                    const msg = err instanceof Error ? err.message : String(err);
+                    showToast(format(_('Failed to request permission: %s'), msg));
+                }
+            })
+            .catch(err => {
+                if (isClosed())
+                    return;
+                requestingPermission = false;
+                refreshPermissionStatus();
+                if (!isDialogDismissed(err)) {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    showToast(format(_('Failed to reset permission: %s'), msg));
+                }
+            });
+    });
+
+    refreshPermissionStatus();
     page.add(settingsGroup);
 
     const backupGroup = new Adw.PreferencesGroup({
@@ -1107,7 +1339,14 @@ function buildOverviewPage(
     };
     page.add(statsGroup);
 
-    return {page, labels};
+    return {
+        page,
+        labels,
+        dispose: () => {
+            clearPendingInhibitRequest(true);
+            disposePermissionWatch();
+        },
+    };
 }
 
 /**
@@ -1346,6 +1585,7 @@ export function createMainWindow(app: any, options: MainWindowOptions = {}): any
         disposeWatch();
         shortcutsController?.dispose();
         conflictsController?.dispose();
+        overview.dispose();
         if (refreshTimerId !== null) {
             GLib.Source.remove(refreshTimerId);
             refreshTimerId = null;

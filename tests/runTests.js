@@ -5,6 +5,7 @@ import {buildConflictDetectorSuite} from './conflictDetector.test.js';
 import {buildGSettingsBackendSuite} from './gsettingsBackend.test.js';
 import {buildKeybindingModelSuite} from './keybindingModel.test.js';
 import {buildKeybindingServiceSuite} from './keybindingService.test.js';
+import {buildShortcutPermissionSuite} from './shortcutPermission.test.js';
 
 const suites = [
     buildKeybindingModelSuite(),
@@ -12,6 +13,7 @@ const suites = [
     buildBackupCodecSuite(),
     buildGSettingsBackendSuite(),
     buildKeybindingServiceSuite(),
+    buildShortcutPermissionSuite(),
 ];
 
 let totalPassed = 0;
