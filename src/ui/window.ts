@@ -22,6 +22,10 @@ import {
     type ActionRowCallbacks,
     type ActionRowController,
 } from './actionRow.js';
+import {
+    bindImportConfirmSignals,
+    openBackupImportPreviewDialog,
+} from './backupImportPreviewDialog.js';
 import {openConflictWarningDialog} from './conflictDialog.js';
 import {
     createConflictsPage,
@@ -912,6 +916,7 @@ function startImportBackup(
                 body_use_markup: false,
             });
             confirmDialog.add_response('cancel', _('Cancel'));
+            confirmDialog.add_response('preview', _('Preview Changes…'));
             confirmDialog.add_response('import', _('Import'));
             confirmDialog.set_response_appearance(
                 'import',
@@ -920,8 +925,8 @@ function startImportBackup(
             confirmDialog.set_default_response('cancel');
             confirmDialog.set_close_response('cancel');
 
-            confirmDialog.connect('response', (_alert: any, responseId: string) => {
-                if (responseId !== 'import' || isClosed())
+            const applyImportedBackup = (): void => {
+                if (isClosed())
                     return;
                 const result = service.applyBackupImport(parsed.backup);
                 applySnapshot(result.snapshot);
@@ -957,9 +962,37 @@ function startImportBackup(
                         )
                     );
                 }
-            });
+            };
 
-            confirmDialog.connect('closed', () => {
+            bindImportConfirmSignals(confirmDialog, decision => {
+                if (isClosed()) {
+                    setBusy(false);
+                    return;
+                }
+
+                if (decision === 'import') {
+                    try {
+                        applyImportedBackup();
+                    } finally {
+                        setBusy(false);
+                    }
+                    return;
+                }
+
+                if (decision === 'preview') {
+                    const opened = openBackupImportPreviewDialog({
+                        window,
+                        plan,
+                        onConfirm: applyImportedBackup,
+                        onClosed: () => {
+                            setBusy(false);
+                        },
+                    });
+                    if (!opened)
+                        setBusy(false);
+                    return;
+                }
+
                 setBusy(false);
             });
 
