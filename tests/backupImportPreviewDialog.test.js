@@ -4,6 +4,7 @@ import {
     buildImportPreviewSummary,
     formatSkippedReason,
     normalizeImportConfirmDecision,
+    shouldRequirePreviewForBackup,
 } from '../dist/ui/backupImportPreviewDialog.js';
 import {TestSuite, assert, assertDeepEqual, assertEqual} from './testHarness.js';
 
@@ -91,15 +92,41 @@ export function buildBackupImportPreviewDialogSuite() {
                 unchanged: [{}, {}],
                 skipped: [{schemaId: 's', key: 'k', reason: 'not-found'}],
                 customCreates: [{name: 'A', command: 'echo 1 && echo 2', bindings: []}],
-                customUpdates: [],
+                customUpdates: [{action: {}, nextBindings: ['<Super>1']}],
                 customUnchanged: [{}],
             });
             assert(summary.includes('1 built-in updated'));
             assert(summary.includes('1 custom created'));
+            assert(summary.includes('1 custom updated'));
             assert(summary.includes('3 unchanged'));
             assert(summary.includes('1 skipped'));
         }
     );
+
+    suite.test('shouldRequirePreviewForBackup requires preview whenever new custom commands are created', () => {
+        assertEqual(
+            shouldRequirePreviewForBackup({
+                changes: [{action: {}, nextBindings: []}],
+                unchanged: [],
+                skipped: [],
+                customCreates: [],
+                customUpdates: [{action: {}, nextBindings: ['<Super>1']}],
+                customUnchanged: [],
+            }),
+            false
+        );
+        assertEqual(
+            shouldRequirePreviewForBackup({
+                changes: [],
+                unchanged: [],
+                skipped: [],
+                customCreates: [{name: 'Shell', command: 'sh -c id', bindings: ['<Super>x']}],
+                customUpdates: [],
+                customUnchanged: [],
+            }),
+            true
+        );
+    });
 
     suite.test('bindPreviewDialogLifecycle locks first button click during close animation', () => {
         const makeButton = () => {
@@ -178,6 +205,28 @@ export function buildBackupImportPreviewDialogSuite() {
         assertEqual(dlg2.closeCalls, 1);
         assertEqual(confirmed2, 1);
         assertEqual(closed2, 1);
+
+        // Blocked by canConfirm until trust is granted
+        const dlg3 = makeDialog();
+        const cancel3 = makeButton();
+        const import3 = makeButton();
+        let trusted = false;
+        let confirmed3 = 0;
+        let closed3 = 0;
+        bindPreviewDialogLifecycle(dlg3, cancel3, import3, {
+            canConfirm: () => trusted,
+            onConfirm: () => confirmed3++,
+            onClosed: () => closed3++,
+        });
+        import3.click();
+        assertEqual(dlg3.closeCalls, 0, 'import click must be ignored while untrusted');
+        assertEqual(import3.sensitive, true);
+        trusted = true;
+        import3.click();
+        dlg3.emitClosed();
+        assertEqual(dlg3.closeCalls, 1);
+        assertEqual(confirmed3, 1);
+        assertEqual(closed3, 1);
     });
 
     return suite;

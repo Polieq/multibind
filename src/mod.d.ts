@@ -38,6 +38,11 @@ declare module 'gi://Adw?version=1' {
     export default Adw;
 }
 
+declare module 'gi://Pango?version=1.0' {
+    const Pango: any;
+    export default Pango;
+}
+
 declare module 'gettext' {
     export const LocaleCategory: {
         readonly ALL: number;

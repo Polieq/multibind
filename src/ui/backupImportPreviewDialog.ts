@@ -1,10 +1,13 @@
 import Adw from 'gi://Adw?version=1';
 import GLib from 'gi://GLib?version=2.0';
 import Gtk from 'gi://Gtk?version=4.0';
+import Pango from 'gi://Pango?version=1.0';
 
+import {sanitizeBindings} from '../core/keybindingModel.js';
 import {
     computeBindingDiff,
     type BackupImportPlan,
+    type BackupImportRiskReport,
     type BackupImportSkip,
 } from '../core/keybindingService.js';
 import {_, format, ngettext, translateGroupTitle} from './i18n.js';
@@ -27,6 +30,7 @@ export interface PreviewButtonLike {
 }
 
 export interface PreviewDialogLifecycleCallbacks {
+    canConfirm?: () => boolean;
     onConfirm: () => void;
     onClosed: () => void;
 }
@@ -34,8 +38,13 @@ export interface PreviewDialogLifecycleCallbacks {
 export interface BackupImportPreviewDialogOptions {
     window: any;
     plan: BackupImportPlan;
+    riskReport?: BackupImportRiskReport;
     onConfirm: () => void;
     onClosed: () => void;
+}
+
+export function shouldRequirePreviewForBackup(plan: BackupImportPlan): boolean {
+    return plan.customCreates.length > 0;
 }
 
 function escapeMarkup(text: string): string {
@@ -78,7 +87,7 @@ export function bindPreviewDialogLifecycle(
     dialog: PreviewDialogLike,
     cancelButton: PreviewButtonLike,
     importButton: PreviewButtonLike,
-    {onConfirm, onClosed}: PreviewDialogLifecycleCallbacks
+    {canConfirm, onConfirm, onClosed}: PreviewDialogLifecycleCallbacks
 ): void {
     let closing = false;
     let confirmed = false;
@@ -86,6 +95,8 @@ export function bindPreviewDialogLifecycle(
 
     const beginClose = (shouldConfirm: boolean): void => {
         if (closing || closedHandled)
+            return;
+        if (shouldConfirm && canConfirm && !canConfirm())
             return;
         closing = true;
         confirmed = shouldConfirm;
@@ -206,6 +217,7 @@ function createDiffRowContainer(title: string, subtitle: string): {row: any; box
         label: title,
         xalign: 0,
         wrap: true,
+        wrap_mode: Pango.WrapMode.WORD_CHAR,
     });
     box.append(titleLabel);
 
@@ -214,6 +226,7 @@ function createDiffRowContainer(title: string, subtitle: string): {row: any; box
             label: subtitle,
             xalign: 0,
             wrap: true,
+            wrap_mode: Pango.WrapMode.WORD_CHAR,
         });
         subtitleLabel.add_css_class('dim-label');
         subtitleLabel.add_css_class('caption');
@@ -251,7 +264,8 @@ function createBindingDiffRow(
         chipsBox.append(reorderedLabel);
     }
 
-    if (nextBindings.length === 0) {
+    const cleanNext = sanitizeBindings(nextBindings);
+    if (cleanNext.length === 0) {
         const disabledLabel = new Gtk.Label({
             label: _('Will be disabled'),
             valign: Gtk.Align.CENTER,
@@ -272,8 +286,9 @@ function createNewCustomCommandRow(
 ): any {
     const {row, box} = createDiffRowContainer(name, command);
     const chipsBox = createWrapContainer();
+    const cleanBindings = sanitizeBindings(bindings);
 
-    if (bindings.length === 0) {
+    if (cleanBindings.length === 0) {
         const disabledLabel = new Gtk.Label({
             label: _('Disabled'),
             valign: Gtk.Align.CENTER,
@@ -282,11 +297,37 @@ function createNewCustomCommandRow(
         disabledLabel.add_css_class('caption');
         chipsBox.append(disabledLabel);
     } else {
-        for (const accel of bindings)
+        for (const accel of cleanBindings)
             chipsBox.append(createShortcutChip('added', accel));
     }
 
     box.append(chipsBox);
+    return row;
+}
+
+function createRiskWarningRow(title: string, subtitle: string, accelerator: string): any {
+    const row = new Adw.ActionRow({
+        title: escapeMarkup(title),
+        subtitle: escapeMarkup(subtitle),
+        title_lines: 2,
+        subtitle_lines: 2,
+        activatable: false,
+    });
+
+    const warningIcon = new Gtk.Image({
+        icon_name: 'dialog-warning-symbolic',
+        valign: Gtk.Align.CENTER,
+    });
+    warningIcon.add_css_class('warning');
+    row.add_prefix(warningIcon);
+
+    const shortcutLabel = new Adw.ShortcutLabel({
+        accelerator,
+        disabled_text: accelerator,
+        valign: Gtk.Align.CENTER,
+    });
+    row.add_suffix(shortcutLabel);
+
     return row;
 }
 
@@ -300,12 +341,15 @@ let previewDialogOpen = false;
 export function openBackupImportPreviewDialog({
     window,
     plan,
+    riskReport,
     onConfirm,
     onClosed,
 }: BackupImportPreviewDialogOptions): boolean {
     if (previewDialogOpen)
         return false;
     previewDialogOpen = true;
+
+    const requiresTrustConfirmation = shouldRequirePreviewForBackup(plan);
 
     const dialog = new Adw.Dialog({
         title: _('Import Preview'),
@@ -327,11 +371,23 @@ export function openBackupImportPreviewDialog({
 
     const importButton = new Gtk.Button({
         label: _('Import'),
+        sensitive: !requiresTrustConfirmation,
     });
     importButton.add_css_class('suggested-action');
     headerBar.pack_end(importButton);
 
     toolbarView.add_top_bar(headerBar);
+
+    if (requiresTrustConfirmation) {
+        const warningBanner = new Adw.Banner({
+            title: _(
+                'This backup registers new custom shell commands. Review every command carefully before importing.'
+            ),
+            revealed: true,
+            use_markup: false,
+        });
+        toolbarView.add_top_bar(warningBanner);
+    }
 
     const page = new Adw.PreferencesPage();
 
@@ -340,6 +396,39 @@ export function openBackupImportPreviewDialog({
         description: escapeMarkup(buildImportPreviewSummary(plan)),
     });
     page.add(summaryGroup);
+
+    const riskyBare = riskReport?.riskyBareBindings ?? [];
+    const incomingCollisions = riskReport?.incomingCollisions ?? [];
+    if (riskyBare.length > 0 || incomingCollisions.length > 0) {
+        const risksGroup = new Adw.PreferencesGroup({
+            title: escapeMarkup(_('Potential Risks')),
+            description: escapeMarkup(
+                _('Review these shortcuts before importing to avoid accidental triggers or conflicts.')
+            ),
+        });
+
+        for (const item of riskyBare) {
+            risksGroup.add(
+                createRiskWarningRow(
+                    item.actionTitle,
+                    _('Unmodified typing key may intercept normal typing'),
+                    item.accelerator
+                )
+            );
+        }
+
+        for (const collision of incomingCollisions) {
+            risksGroup.add(
+                createRiskWarningRow(
+                    format(_('Shortcut conflict: %s'), collision.actionTitles.join(', ')),
+                    _('Multiple actions will share this shortcut after import'),
+                    collision.accelerator
+                )
+            );
+        }
+
+        page.add(risksGroup);
+    }
 
     if (plan.changes.length > 0) {
         const builtInGroup = new Adw.PreferencesGroup({
@@ -361,10 +450,14 @@ export function openBackupImportPreviewDialog({
         page.add(builtInGroup);
     }
 
+    let trustConfirmed = !requiresTrustConfirmation;
     if (plan.customCreates.length > 0) {
         const customCreateGroup = new Adw.PreferencesGroup({
             title: escapeMarkup(
                 format(_('New Custom Commands (%d)'), plan.customCreates.length)
+            ),
+            description: escapeMarkup(
+                _('These commands will run when their assigned shortcuts are pressed.')
             ),
         });
         for (const create of plan.customCreates) {
@@ -372,6 +465,20 @@ export function openBackupImportPreviewDialog({
                 createNewCustomCommandRow(create.name, create.command, create.bindings)
             );
         }
+
+        const trustRow = new Adw.SwitchRow({
+            title: escapeMarkup(_('Trust new custom commands')),
+            subtitle: escapeMarkup(
+                _('Allow MultiBind to register these shell commands as GNOME shortcuts')
+            ),
+            active: false,
+        });
+        trustRow.connect('notify::active', () => {
+            trustConfirmed = Boolean(trustRow.get_active());
+            importButton.set_sensitive(trustConfirmed);
+        });
+        customCreateGroup.add(trustRow);
+
         page.add(customCreateGroup);
     }
 
@@ -433,6 +540,7 @@ export function openBackupImportPreviewDialog({
     dialog.set_child(toolbarView);
 
     bindPreviewDialogLifecycle(dialog, cancelButton, importButton, {
+        canConfirm: () => trustConfirmed,
         onConfirm,
         onClosed: () => {
             previewDialogOpen = false;
