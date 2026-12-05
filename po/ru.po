@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: multibind 0.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
-"POT-Creation-Date: 2026-12-06 00:26+0300\n"
+"POT-Creation-Date: 2026-12-06 00:58+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
 "Last-Translator: MultiBind Contributors\n"
 "Language-Team: Russian\n"
@@ -191,8 +191,35 @@ msgstr "Отмена"
 msgid "Import"
 msgstr "Импортировать"
 
+msgid ""
+"This backup registers new custom shell commands. Review every command "
+"carefully before importing."
+msgstr ""
+"Эта резервная копия регистрирует новые пользовательские команды оболочки. "
+"Внимательно проверьте каждую команду перед импортом."
+
 msgid "Import Summary"
 msgstr "Сводка импорта"
+
+msgid "Potential Risks"
+msgstr "Потенциальные риски"
+
+msgid ""
+"Review these shortcuts before importing to avoid accidental triggers or "
+"conflicts."
+msgstr ""
+"Проверьте эти комбинации перед импортом, чтобы избежать случайных "
+"срабатываний или конфликтов."
+
+msgid "Unmodified typing key may intercept normal typing"
+msgstr "Обычная клавиша без модификатора может перехватывать ввод текста"
+
+#, javascript-format
+msgid "Shortcut conflict: %s"
+msgstr "Конфликт комбинации: %s"
+
+msgid "Multiple actions will share this shortcut after import"
+msgstr "После импорта несколько действий будут использовать эту комбинацию"
 
 #, javascript-format
 msgid "Built-in Shortcuts (%d)"
@@ -201,6 +228,16 @@ msgstr "Встроенные комбинации (%d)"
 #, javascript-format
 msgid "New Custom Commands (%d)"
 msgstr "Новые пользовательские команды (%d)"
+
+msgid "These commands will run when their assigned shortcuts are pressed."
+msgstr "Эти команды будут выполняться при нажатии назначенных им комбинаций."
+
+msgid "Trust new custom commands"
+msgstr "Доверять новым пользовательским командам"
+
+msgid "Allow MultiBind to register these shell commands as GNOME shortcuts"
+msgstr ""
+"Разрешить MultiBind зарегистрировать эти команды как комбинации клавиш GNOME"
 
 #, javascript-format
 msgid "Updated Custom Commands (%d)"
@@ -214,7 +251,9 @@ msgstr[1] "Пропущено %d записи"
 msgstr[2] "Пропущено %d записей"
 
 msgid "Unavailable or read-only shortcuts that will not be modified"
-msgstr "Недоступные или доступные только для чтения комбинации, которые не будут изменены"
+msgstr ""
+"Недоступные или доступные только для чтения комбинации, которые не будут "
+"изменены"
 
 #, javascript-format
 msgid "%1$s (%2$s, static hardware binding)"
@@ -548,10 +587,6 @@ msgid "Import failed: %s"
 msgstr "Ошибка импорта: %s"
 
 #, javascript-format
-msgid "Failed to read backup file: %s"
-msgstr "Не удалось прочитать файл резервной копии: %s"
-
-#, javascript-format
 msgid "Backup matches current shortcuts (%1$d unchanged, %2$d skipped)"
 msgstr ""
 "Резервная копия совпадает с текущими комбинациями (без изменений: %1$d, "
@@ -578,9 +613,6 @@ msgstr[0] "обновлена %d пользовательская команда
 msgstr[1] "обновлено %d пользовательские команды"
 msgstr[2] "обновлено %d пользовательских команд"
 
-msgid "Import Shortcuts Backup?"
-msgstr "Импортировать резервную копию комбинаций?"
-
 #, javascript-format
 msgid ""
 "This backup will apply: %1$s. %2$d already match and %3$d unavailable or "
@@ -588,6 +620,26 @@ msgid ""
 msgstr ""
 "Эта резервная копия применит: %1$s. Уже совпадают: %2$d, будут пропущены как "
 "недоступные или только для чтения: %3$d."
+
+msgid ""
+"This backup adds new custom commands that will run shell commands when "
+"triggered. Review them before importing."
+msgstr ""
+"Эта резервная копия добавляет новые пользовательские команды, которые будут "
+"выполняться при срабатывании. Проверьте их перед импортом."
+
+msgid ""
+"Warning: This backup includes unmodified typing keys or shortcut conflicts. "
+"Preview changes before importing."
+msgstr ""
+"Предупреждение: эта резервная копия содержит обычные клавиши без "
+"модификатора или конфликты комбинаций. Просмотрите изменения перед импортом."
+
+msgid "Import Shortcuts Backup?"
+msgstr "Импортировать резервную копию комбинаций?"
+
+msgid "Review Changes…"
+msgstr "Проверить изменения…"
 
 msgid "Preview Changes…"
 msgstr "Предпросмотр изменений…"
@@ -605,6 +657,16 @@ msgid_plural "Imported backup (%1$s) with %2$d errors"
 msgstr[0] "Резервная копия импортирована (%1$s) с %2$d ошибкой"
 msgstr[1] "Резервная копия импортирована (%1$s) с %2$d ошибками"
 msgstr[2] "Резервная копия импортирована (%1$s) с %2$d ошибками"
+
+msgid "Selected backup must be a regular file."
+msgstr "Выбранная резервная копия должна быть обычным файлом."
+
+msgid "Backup file is too large (maximum 2 MB)."
+msgstr "Файл резервной копии слишком велик (максимум 2 МБ)."
+
+#, javascript-format
+msgid "Failed to read backup file: %s"
+msgstr "Не удалось прочитать файл резервной копии: %s"
 
 msgid "Overview"
 msgstr "Обзор"

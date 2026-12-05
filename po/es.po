@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: multibind 0.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
-"POT-Creation-Date: 2026-12-06 00:26+0300\n"
+"POT-Creation-Date: 2026-12-06 00:58+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
 "Last-Translator: MultiBind Contributors\n"
 "Language-Team: Spanish\n"
@@ -190,8 +190,35 @@ msgstr "Cancelar"
 msgid "Import"
 msgstr "Importar"
 
+msgid ""
+"This backup registers new custom shell commands. Review every command "
+"carefully before importing."
+msgstr ""
+"Esta copia de seguridad registra nuevos comandos de terminal personalizados. "
+"Revise cada comando cuidadosamente antes de importar."
+
 msgid "Import Summary"
 msgstr "Resumen de importación"
+
+msgid "Potential Risks"
+msgstr "Riesgos potenciales"
+
+msgid ""
+"Review these shortcuts before importing to avoid accidental triggers or "
+"conflicts."
+msgstr ""
+"Revise estos atajos antes de importar para evitar activaciones accidentales "
+"o conflictos."
+
+msgid "Unmodified typing key may intercept normal typing"
+msgstr "Una tecla sin modificador puede interceptar la escritura normal"
+
+#, javascript-format
+msgid "Shortcut conflict: %s"
+msgstr "Conflicto de atajo: %s"
+
+msgid "Multiple actions will share this shortcut after import"
+msgstr "Varias acciones compartirán este atajo después de la importación"
 
 #, javascript-format
 msgid "Built-in Shortcuts (%d)"
@@ -200,6 +227,15 @@ msgstr "Atajos integrados (%d)"
 #, javascript-format
 msgid "New Custom Commands (%d)"
 msgstr "Nuevos comandos personalizados (%d)"
+
+msgid "These commands will run when their assigned shortcuts are pressed."
+msgstr "Estos comandos se ejecutarán cuando se pulsen sus atajos asignados."
+
+msgid "Trust new custom commands"
+msgstr "Confiar en los nuevos comandos personalizados"
+
+msgid "Allow MultiBind to register these shell commands as GNOME shortcuts"
+msgstr "Permitir que MultiBind registre estos comandos como atajos de GNOME"
 
 #, javascript-format
 msgid "Updated Custom Commands (%d)"
@@ -544,10 +580,6 @@ msgid "Import failed: %s"
 msgstr "Error al importar: %s"
 
 #, javascript-format
-msgid "Failed to read backup file: %s"
-msgstr "No se pudo leer el archivo de copia de seguridad: %s"
-
-#, javascript-format
 msgid "Backup matches current shortcuts (%1$d unchanged, %2$d skipped)"
 msgstr ""
 "La copia de seguridad coincide con los atajos actuales (%1$d sin cambios, "
@@ -571,9 +603,6 @@ msgid_plural "%d custom commands updated"
 msgstr[0] "%d comando personalizado actualizado"
 msgstr[1] "%d comandos personalizados actualizados"
 
-msgid "Import Shortcuts Backup?"
-msgstr "¿Importar copia de seguridad de atajos?"
-
 #, javascript-format
 msgid ""
 "This backup will apply: %1$s. %2$d already match and %3$d unavailable or "
@@ -581,6 +610,26 @@ msgid ""
 msgstr ""
 "Esta copia de seguridad aplicará: %1$s. %2$d ya coinciden y %3$d no "
 "disponibles o de solo lectura se omitirán."
+
+msgid ""
+"This backup adds new custom commands that will run shell commands when "
+"triggered. Review them before importing."
+msgstr ""
+"Esta copia de seguridad añade nuevos comandos personalizados que ejecutarán "
+"comandos al activarse. Revíselos antes de importar."
+
+msgid ""
+"Warning: This backup includes unmodified typing keys or shortcut conflicts. "
+"Preview changes before importing."
+msgstr ""
+"Advertencia: esta copia de seguridad incluye teclas sin modificador o "
+"conflictos de atajos. Revise los cambios antes de importar."
+
+msgid "Import Shortcuts Backup?"
+msgstr "¿Importar copia de seguridad de atajos?"
+
+msgid "Review Changes…"
+msgstr "Revisar cambios…"
 
 msgid "Preview Changes…"
 msgstr "Vista previa de cambios…"
@@ -597,6 +646,16 @@ msgid "Imported backup (%1$s) with %2$d error"
 msgid_plural "Imported backup (%1$s) with %2$d errors"
 msgstr[0] "Copia de seguridad importada (%1$s) con %2$d error"
 msgstr[1] "Copia de seguridad importada (%1$s) con %2$d errores"
+
+msgid "Selected backup must be a regular file."
+msgstr "La copia de seguridad seleccionada debe ser un archivo normal."
+
+msgid "Backup file is too large (maximum 2 MB)."
+msgstr "El archivo de copia de seguridad es demasiado grande (máximo 2 MB)."
+
+#, javascript-format
+msgid "Failed to read backup file: %s"
+msgstr "No se pudo leer el archivo de copia de seguridad: %s"
 
 msgid "Overview"
 msgstr "Resumen"

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: multibind 0.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
-"POT-Creation-Date: 2026-12-06 00:26+0300\n"
+"POT-Creation-Date: 2026-12-06 00:58+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
 "Last-Translator: MultiBind Contributors\n"
 "Language-Team: Turkish\n"
@@ -189,8 +189,35 @@ msgstr "İptal"
 msgid "Import"
 msgstr "İçe Aktar"
 
+msgid ""
+"This backup registers new custom shell commands. Review every command "
+"carefully before importing."
+msgstr ""
+"Bu yedek yeni özel kabuk komutları kaydeder. İçe aktarmadan önce her komutu "
+"dikkatlice inceleyin."
+
 msgid "Import Summary"
 msgstr "İçe Aktarma Özeti"
+
+msgid "Potential Risks"
+msgstr "Olası Riskler"
+
+msgid ""
+"Review these shortcuts before importing to avoid accidental triggers or "
+"conflicts."
+msgstr ""
+"Yanlışlıkla tetiklemeleri veya çakışmaları önlemek için içe aktarmadan önce "
+"bu kısayolları inceleyin."
+
+msgid "Unmodified typing key may intercept normal typing"
+msgstr "Değiştiricisiz yazma tuşu normal yazımı engelleyebilir"
+
+#, javascript-format
+msgid "Shortcut conflict: %s"
+msgstr "Kısayol çakışması: %s"
+
+msgid "Multiple actions will share this shortcut after import"
+msgstr "İçe aktarmadan sonra birden fazla eylem bu kısayolu paylaşacak"
 
 #, javascript-format
 msgid "Built-in Shortcuts (%d)"
@@ -199,6 +226,16 @@ msgstr "Yerleşik Kısayollar (%d)"
 #, javascript-format
 msgid "New Custom Commands (%d)"
 msgstr "Yeni Özel Komutlar (%d)"
+
+msgid "These commands will run when their assigned shortcuts are pressed."
+msgstr "Atanan kısayollara basıldığında bu komutlar çalıştırılacaktır."
+
+msgid "Trust new custom commands"
+msgstr "Yeni özel komutlara güven"
+
+msgid "Allow MultiBind to register these shell commands as GNOME shortcuts"
+msgstr ""
+"MultiBind'ın bu kabuk komutlarını GNOME kısayolu olarak kaydetmesine izin ver"
 
 #, javascript-format
 msgid "Updated Custom Commands (%d)"
@@ -538,10 +575,6 @@ msgid "Import failed: %s"
 msgstr "İçe aktarma başarısız: %s"
 
 #, javascript-format
-msgid "Failed to read backup file: %s"
-msgstr "Yedek dosyası okunamadı: %s"
-
-#, javascript-format
 msgid "Backup matches current shortcuts (%1$d unchanged, %2$d skipped)"
 msgstr "Yedek mevcut kısayollarla eşleşiyor (%1$d değişmedi, %2$d atlandı)"
 
@@ -563,9 +596,6 @@ msgid_plural "%d custom commands updated"
 msgstr[0] "%d özel komut güncellenecek"
 msgstr[1] "%d özel komut güncellenecek"
 
-msgid "Import Shortcuts Backup?"
-msgstr "Kısayol Yedeği İçe Aktarılsın mı?"
-
 #, javascript-format
 msgid ""
 "This backup will apply: %1$s. %2$d already match and %3$d unavailable or "
@@ -573,6 +603,26 @@ msgid ""
 msgstr ""
 "Bu yedek şunları uygulayacak: %1$s. %2$d kayıt zaten eşleşiyor ve "
 "kullanılamayan veya salt okunur %3$d kayıt atlanacak."
+
+msgid ""
+"This backup adds new custom commands that will run shell commands when "
+"triggered. Review them before importing."
+msgstr ""
+"Bu yedek, tetiklendiğinde kabuk komutları çalıştıracak yeni özel komutlar "
+"ekler. İçe aktarmadan önce bunları inceleyin."
+
+msgid ""
+"Warning: This backup includes unmodified typing keys or shortcut conflicts. "
+"Preview changes before importing."
+msgstr ""
+"Uyarı: Bu yedek değiştiricisiz yazma tuşları veya kısayol çakışmaları "
+"içeriyor. İçe aktarmadan önce değişiklikleri önizleyin."
+
+msgid "Import Shortcuts Backup?"
+msgstr "Kısayol Yedeği İçe Aktarılsın mı?"
+
+msgid "Review Changes…"
+msgstr "Değişiklikleri İncele…"
 
 msgid "Preview Changes…"
 msgstr "Değişiklikleri Önizle…"
@@ -589,6 +639,16 @@ msgid "Imported backup (%1$s) with %2$d error"
 msgid_plural "Imported backup (%1$s) with %2$d errors"
 msgstr[0] "Yedek %2$d hata ile içe aktarıldı (%1$s)"
 msgstr[1] "Yedek %2$d hata ile içe aktarıldı (%1$s)"
+
+msgid "Selected backup must be a regular file."
+msgstr "Seçilen yedek normal bir dosya olmalıdır."
+
+msgid "Backup file is too large (maximum 2 MB)."
+msgstr "Yedek dosyası çok büyük (en fazla 2 MB)."
+
+#, javascript-format
+msgid "Failed to read backup file: %s"
+msgstr "Yedek dosyası okunamadı: %s"
 
 msgid "Overview"
 msgstr "Genel Bakış"

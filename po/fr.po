@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: multibind 0.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
-"POT-Creation-Date: 2026-12-06 00:26+0300\n"
+"POT-Creation-Date: 2026-12-06 00:58+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
 "Last-Translator: MultiBind Contributors\n"
 "Language-Team: French\n"
@@ -190,8 +190,35 @@ msgstr "Annuler"
 msgid "Import"
 msgstr "Importer"
 
+msgid ""
+"This backup registers new custom shell commands. Review every command "
+"carefully before importing."
+msgstr ""
+"Cette sauvegarde enregistre de nouvelles commandes personnalisées. Vérifiez "
+"chaque commande attentivement avant d'importer."
+
 msgid "Import Summary"
 msgstr "Résumé de l'importation"
+
+msgid "Potential Risks"
+msgstr "Risques potentiels"
+
+msgid ""
+"Review these shortcuts before importing to avoid accidental triggers or "
+"conflicts."
+msgstr ""
+"Vérifiez ces raccourcis avant d'importer afin d'éviter les déclenchements "
+"accidentels ou les conflits."
+
+msgid "Unmodified typing key may intercept normal typing"
+msgstr "Une touche sans modificateur peut intercepter la saisie normale"
+
+#, javascript-format
+msgid "Shortcut conflict: %s"
+msgstr "Conflit de raccourci : %s"
+
+msgid "Multiple actions will share this shortcut after import"
+msgstr "Plusieurs actions partageront ce raccourci après l'importation"
 
 #, javascript-format
 msgid "Built-in Shortcuts (%d)"
@@ -200,6 +227,15 @@ msgstr "Raccourcis intégrés (%d)"
 #, javascript-format
 msgid "New Custom Commands (%d)"
 msgstr "Nouvelles commandes personnalisées (%d)"
+
+msgid "These commands will run when their assigned shortcuts are pressed."
+msgstr "Ces commandes s'exécuteront lorsque leurs raccourcis attribués seront pressés."
+
+msgid "Trust new custom commands"
+msgstr "Faire confiance aux nouvelles commandes personnalisées"
+
+msgid "Allow MultiBind to register these shell commands as GNOME shortcuts"
+msgstr "Autoriser MultiBind à enregistrer ces commandes comme raccourcis GNOME"
 
 #, javascript-format
 msgid "Updated Custom Commands (%d)"
@@ -212,7 +248,8 @@ msgstr[0] "%d entrée ignorée"
 msgstr[1] "%d entrées ignorées"
 
 msgid "Unavailable or read-only shortcuts that will not be modified"
-msgstr "Raccourcis non disponibles ou en lecture seule qui ne seront pas modifiés"
+msgstr ""
+"Raccourcis non disponibles ou en lecture seule qui ne seront pas modifiés"
 
 #, javascript-format
 msgid "%1$s (%2$s, static hardware binding)"
@@ -547,10 +584,6 @@ msgid "Import failed: %s"
 msgstr "Échec de l’importation : %s"
 
 #, javascript-format
-msgid "Failed to read backup file: %s"
-msgstr "Impossible de lire le fichier de sauvegarde : %s"
-
-#, javascript-format
 msgid "Backup matches current shortcuts (%1$d unchanged, %2$d skipped)"
 msgstr ""
 "La sauvegarde correspond aux raccourcis actuels (%1$d inchangés, %2$d "
@@ -574,9 +607,6 @@ msgid_plural "%d custom commands updated"
 msgstr[0] "%d commande personnalisée mise à jour"
 msgstr[1] "%d commandes personnalisées mises à jour"
 
-msgid "Import Shortcuts Backup?"
-msgstr "Importer la sauvegarde des raccourcis ?"
-
 #, javascript-format
 msgid ""
 "This backup will apply: %1$s. %2$d already match and %3$d unavailable or "
@@ -584,6 +614,26 @@ msgid ""
 msgstr ""
 "Cette sauvegarde appliquera : %1$s. %2$d correspondent déjà et %3$d "
 "indisponibles ou en lecture seule seront ignorés."
+
+msgid ""
+"This backup adds new custom commands that will run shell commands when "
+"triggered. Review them before importing."
+msgstr ""
+"Cette sauvegarde ajoute de nouvelles commandes personnalisées qui "
+"s'exécuteront lors de leur déclenchement. Vérifiez-les avant d'importer."
+
+msgid ""
+"Warning: This backup includes unmodified typing keys or shortcut conflicts. "
+"Preview changes before importing."
+msgstr ""
+"Avertissement : cette sauvegarde contient des touches sans modificateur ou "
+"des conflits de raccourcis. Vérifiez les modifications avant d'importer."
+
+msgid "Import Shortcuts Backup?"
+msgstr "Importer la sauvegarde des raccourcis ?"
+
+msgid "Review Changes…"
+msgstr "Examiner les modifications…"
 
 msgid "Preview Changes…"
 msgstr "Aperçu des modifications…"
@@ -600,6 +650,16 @@ msgid "Imported backup (%1$s) with %2$d error"
 msgid_plural "Imported backup (%1$s) with %2$d errors"
 msgstr[0] "Sauvegarde importée (%1$s) avec %2$d erreur"
 msgstr[1] "Sauvegarde importée (%1$s) avec %2$d erreurs"
+
+msgid "Selected backup must be a regular file."
+msgstr "La sauvegarde sélectionnée doit être un fichier ordinaire."
+
+msgid "Backup file is too large (maximum 2 MB)."
+msgstr "Le fichier de sauvegarde est trop volumineux (maximum 2 Mo)."
+
+#, javascript-format
+msgid "Failed to read backup file: %s"
+msgstr "Impossible de lire le fichier de sauvegarde : %s"
 
 msgid "Overview"
 msgstr "Vue d’ensemble"
