@@ -4,6 +4,7 @@ import type {KeybindingBackend} from './gsettingsBackend.js';
 import {
     areBindingsEqual,
     CAPABILITIES,
+    createActionRecord,
     normalizeAccelerator,
     sanitizeBindings,
     type ActionRecord,
@@ -112,6 +113,184 @@ export interface BindingDiff {
     readonly removed: readonly string[];
     readonly kept: readonly string[];
     readonly reorderedOnly: boolean;
+}
+
+export interface BackupImportRiskBinding {
+    readonly actionTitle: string;
+    readonly accelerator: string;
+}
+
+export interface BackupImportCollision {
+    readonly normalized: string;
+    readonly accelerator: string;
+    readonly actionTitles: readonly string[];
+}
+
+export interface BackupImportRiskReport {
+    readonly newCustomCommandCount: number;
+    readonly riskyBareBindings: readonly BackupImportRiskBinding[];
+    readonly incomingCollisions: readonly BackupImportCollision[];
+    readonly hasRisks: boolean;
+}
+
+const RISKY_BARE_KEYSYMS = new Set<string>([
+    'space',
+    'return',
+    'kp_enter',
+    'backspace',
+    'tab',
+    'iso_left_tab',
+    'escape',
+    'delete',
+    'kp_delete',
+    'insert',
+    'home',
+    'end',
+    'page_up',
+    'page_down',
+    'left',
+    'right',
+    'up',
+    'down',
+    'comma',
+    'period',
+    'slash',
+    'minus',
+    'equal',
+    'semicolon',
+    'apostrophe',
+    'bracketleft',
+    'bracketright',
+    'backslash',
+    'grave',
+]);
+
+/**
+ * Return true when an accelerator has no modifier prefix and targets an
+ * ordinary typing, editing, or navigation key (excluding function/hardware
+ * keys such as F1-F12, Print, and XF86 media keys).
+ */
+export function isRiskyBareBinding(accelerator: string): boolean {
+    const normalized = normalizeAccelerator(accelerator);
+    if (!normalized || normalized.startsWith('<'))
+        return false;
+    if (normalized.length === 1)
+        return true;
+    return RISKY_BARE_KEYSYMS.has(normalized.toLowerCase());
+}
+
+/**
+ * Analyze a dry-run backup import plan for security and usability risks:
+ * newly registered custom shell commands, risky unmodified typing keys, and
+ * shortcut collisions introduced by incoming bindings.
+ */
+export function analyzeBackupImportRisks(
+    plan: BackupImportPlan,
+    currentActions: readonly ActionRecord[]
+): BackupImportRiskReport {
+    const riskyBareBindings: BackupImportRiskBinding[] = [];
+    const touchedNormalized = new Set<string>();
+    const updatedBindingsById = new Map<string, readonly string[]>();
+
+    const recordIncoming = (actionTitle: string, bindings: readonly string[]): void => {
+        for (const accel of sanitizeBindings(bindings)) {
+            const normalized = normalizeAccelerator(accel);
+            if (!normalized)
+                continue;
+            touchedNormalized.add(normalized);
+            if (isRiskyBareBinding(accel))
+                riskyBareBindings.push({actionTitle, accelerator: accel});
+        }
+    };
+
+    for (const change of plan.changes) {
+        updatedBindingsById.set(change.action.id, change.nextBindings);
+        const diff = computeBindingDiff(change.action.bindings, change.nextBindings);
+        recordIncoming(change.action.title, diff.added);
+    }
+
+    for (const update of plan.customUpdates) {
+        updatedBindingsById.set(update.action.id, update.nextBindings);
+        const diff = computeBindingDiff(update.action.bindings, update.nextBindings);
+        recordIncoming(update.action.title, diff.added);
+    }
+
+    for (const create of plan.customCreates)
+        recordIncoming(create.name, create.bindings);
+
+    const postActions: ActionRecord[] = currentActions.map(action => {
+        const nextBindings = updatedBindingsById.get(action.id);
+        if (!nextBindings)
+            return action;
+        return createActionRecord({
+            schemaId: action.schemaId,
+            groupId: action.groupId,
+            groupTitle: action.groupTitle,
+            key: action.key,
+            path: action.path,
+            customPaths: action.customPaths,
+            customName: action.customName,
+            title: action.title,
+            description: action.description,
+            bindings: nextBindings,
+            defaultBindings: action.defaultBindings,
+            capability: action.capability,
+            valueType: action.valueType,
+            command: action.command,
+        });
+    });
+
+    plan.customCreates.forEach((create, index) => {
+        postActions.push(
+            createActionRecord({
+                schemaId: 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding',
+                groupId: 'custom',
+                groupTitle: 'Custom Shortcuts',
+                key: 'binding',
+                path: `/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/__preview_${index}/`,
+                customName: create.name,
+                title: create.name,
+                bindings: create.bindings,
+                capability: CAPABILITIES.CUSTOM_MULTI,
+                valueType: 's',
+                command: create.command,
+            })
+        );
+    });
+
+    const postConflicts = detectConflicts(postActions);
+    const incomingCollisions: BackupImportCollision[] = [];
+    for (const [normalized, actions] of postConflicts.byAccelerator.entries()) {
+        if (!touchedNormalized.has(normalized))
+            continue;
+        let displayAccel = normalized;
+        for (const action of actions) {
+            const match = action.bindings.find(b => normalizeAccelerator(b) === normalized);
+            if (match) {
+                displayAccel = match;
+                break;
+            }
+        }
+        incomingCollisions.push({
+            normalized,
+            accelerator: displayAccel,
+            actionTitles: actions.map(a => a.title),
+        });
+    }
+    incomingCollisions.sort((a, b) => a.normalized.localeCompare(b.normalized));
+
+    const newCustomCommandCount = plan.customCreates.length;
+    const hasRisks =
+        newCustomCommandCount > 0 ||
+        riskyBareBindings.length > 0 ||
+        incomingCollisions.length > 0;
+
+    return {
+        newCustomCommandCount,
+        riskyBareBindings,
+        incomingCollisions,
+        hasRisks,
+    };
 }
 
 /**

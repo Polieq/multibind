@@ -5,8 +5,10 @@ import {GSettingsBackend} from '../dist/core/gsettingsBackend.js';
 import {CAPABILITIES, createActionRecord} from '../dist/core/keybindingModel.js';
 import {
     KeybindingService,
+    analyzeBackupImportRisks,
     computeBindingDiff,
     isCustomActionComplete,
+    isRiskyBareBinding,
 } from '../dist/core/keybindingService.js';
 import {TestSuite, assert, assertDeepEqual, assertEqual} from './testHarness.js';
 
@@ -1539,6 +1541,84 @@ export function buildKeybindingServiceSuite() {
             kept: ['<Alt>a'],
             reorderedOnly: false,
         });
+    });
+
+    suite.test('isRiskyBareBinding flags bare typing keys while allowing modified and hardware keys', () => {
+        assertEqual(isRiskyBareBinding('a'), true);
+        assertEqual(isRiskyBareBinding('Return'), true);
+        assertEqual(isRiskyBareBinding('space'), true);
+        assertEqual(isRiskyBareBinding('BackSpace'), true);
+        assertEqual(isRiskyBareBinding('Tab'), true);
+        assertEqual(isRiskyBareBinding('Escape'), true);
+
+        assertEqual(isRiskyBareBinding('<Super>a'), false);
+        assertEqual(isRiskyBareBinding('<Primary>Return'), false);
+        assertEqual(isRiskyBareBinding('F12'), false);
+        assertEqual(isRiskyBareBinding('XF86AudioRaiseVolume'), false);
+        assertEqual(isRiskyBareBinding('Print'), false);
+        assertEqual(isRiskyBareBinding('Super_L'), false);
+        assertEqual(isRiskyBareBinding('disabled'), false);
+        assertEqual(isRiskyBareBinding(''), false);
+    });
+
+    suite.test('analyzeBackupImportRisks detects new custom commands, risky bare keys, and incoming collisions', () => {
+        const wmClose = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'Window Management',
+            key: 'close',
+            title: 'Close window',
+            bindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+        const wmMaximize = createActionRecord({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            groupId: 'wm',
+            groupTitle: 'Window Management',
+            key: 'maximize',
+            title: 'Maximize window',
+            bindings: ['<Super>Up'],
+            capability: CAPABILITIES.MULTI,
+            valueType: 'as',
+        });
+
+        const plan = {
+            changes: [{action: wmMaximize, nextBindings: ['<Super>Up', 'Return']}],
+            unchanged: [wmClose],
+            skipped: [],
+            customCreates: [
+                {name: 'Sneaky', command: 'sh -c "id"', bindings: ['<Alt>F4', 'c']},
+            ],
+            customUpdates: [],
+            customUnchanged: [],
+        };
+
+        const report = analyzeBackupImportRisks(plan, [wmClose, wmMaximize]);
+        assertEqual(report.newCustomCommandCount, 1);
+        assertEqual(report.hasRisks, true);
+        assertDeepEqual(report.riskyBareBindings, [
+            {actionTitle: 'Maximize window', accelerator: 'Return'},
+            {actionTitle: 'Sneaky', accelerator: 'c'},
+        ]);
+        assertEqual(report.incomingCollisions.length, 1);
+        assertEqual(report.incomingCollisions[0].normalized, '<Alt>F4');
+        assertDeepEqual(report.incomingCollisions[0].actionTitles, ['Close window', 'Sneaky']);
+
+        // Clean built-in update with no collisions or bare keys has no risks
+        const cleanPlan = {
+            changes: [{action: wmMaximize, nextBindings: ['<Super>m']}],
+            unchanged: [wmClose],
+            skipped: [],
+            customCreates: [],
+            customUpdates: [],
+            customUnchanged: [],
+        };
+        const cleanReport = analyzeBackupImportRisks(cleanPlan, [wmClose, wmMaximize]);
+        assertEqual(cleanReport.hasRisks, false);
+        assertEqual(cleanReport.newCustomCommandCount, 0);
+        assertDeepEqual(cleanReport.riskyBareBindings, []);
+        assertDeepEqual(cleanReport.incomingCollisions, []);
     });
 
     return suite;
