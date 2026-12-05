@@ -3,7 +3,11 @@ import GLib from 'gi://GLib?version=2.0';
 import {BACKUP_FORMAT, BACKUP_VERSION, parseBackup} from '../dist/core/backupCodec.js';
 import {GSettingsBackend} from '../dist/core/gsettingsBackend.js';
 import {CAPABILITIES, createActionRecord} from '../dist/core/keybindingModel.js';
-import {KeybindingService, isCustomActionComplete} from '../dist/core/keybindingService.js';
+import {
+    KeybindingService,
+    computeBindingDiff,
+    isCustomActionComplete,
+} from '../dist/core/keybindingService.js';
 import {TestSuite, assert, assertDeepEqual, assertEqual} from './testHarness.js';
 
 const CUSTOM_SCHEMA_ID = 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding';
@@ -1481,6 +1485,60 @@ export function buildKeybindingServiceSuite() {
             Boolean(result.snapshot.actions.find(a => a.customName === 'Working')),
             'expected Working custom command to succeed despite sibling error'
         );
+    });
+
+    suite.test('computeBindingDiff classifies added, removed, and kept bindings', () => {
+        const diff = computeBindingDiff(['<Alt>F4', '<Super>w'], ['<Super>w', '<Super>q']);
+        assertDeepEqual(diff, {
+            added: ['<Super>q'],
+            removed: ['<Alt>F4'],
+            kept: ['<Super>w'],
+            reorderedOnly: false,
+        });
+    });
+
+    suite.test(
+        'computeBindingDiff matches modifier aliases and casing via normalizeAccelerator',
+        () => {
+            const diff = computeBindingDiff(['<Primary>q'], ['<Control>Q', '<Super>q']);
+            assertDeepEqual(diff, {
+                added: ['<Super>q'],
+                removed: [],
+                kept: ['<Control>Q'],
+                reorderedOnly: false,
+            });
+        }
+    );
+
+    suite.test('computeBindingDiff flags order-only changes with reorderedOnly', () => {
+        const diff = computeBindingDiff(['<Alt>a', '<Alt>b'], ['<Alt>b', '<Alt>a']);
+        assertDeepEqual(diff, {
+            added: [],
+            removed: [],
+            kept: ['<Alt>b', '<Alt>a'],
+            reorderedOnly: true,
+        });
+    });
+
+    suite.test('computeBindingDiff handles clearing all bindings and adding from empty', () => {
+        assertDeepEqual(computeBindingDiff(['<Alt>F4'], []), {
+            added: [],
+            removed: ['<Alt>F4'],
+            kept: [],
+            reorderedOnly: false,
+        });
+        assertDeepEqual(computeBindingDiff([], ['<Super>t']), {
+            added: ['<Super>t'],
+            removed: [],
+            kept: [],
+            reorderedOnly: false,
+        });
+        assertDeepEqual(computeBindingDiff(['<Alt>a', 'disabled', ''], ['<Alt>a']), {
+            added: [],
+            removed: [],
+            kept: ['<Alt>a'],
+            reorderedOnly: false,
+        });
     });
 
     return suite;

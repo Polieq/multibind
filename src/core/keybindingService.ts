@@ -5,6 +5,7 @@ import {
     areBindingsEqual,
     CAPABILITIES,
     normalizeAccelerator,
+    sanitizeBindings,
     type ActionRecord,
 } from './keybindingModel.js';
 import {SCHEMA_CATALOG, type SchemaCatalogEntry} from './schemaCatalog.js';
@@ -104,6 +105,71 @@ export interface BackupImportResult {
     readonly skipped: number;
     readonly errors: readonly string[];
     readonly snapshot: KeybindingSnapshot;
+}
+
+export interface BindingDiff {
+    readonly added: readonly string[];
+    readonly removed: readonly string[];
+    readonly kept: readonly string[];
+    readonly reorderedOnly: boolean;
+}
+
+/**
+ * Compute added, removed, and kept accelerators between current and incoming
+ * binding lists using canonical accelerator normalization.
+ */
+export function computeBindingDiff(
+    currentBindings: readonly string[],
+    nextBindings: readonly string[]
+): BindingDiff {
+    const currentClean = sanitizeBindings(currentBindings);
+    const nextClean = sanitizeBindings(nextBindings);
+
+    const currentNormSet = new Set<string>();
+    for (const binding of currentClean) {
+        const normalized = normalizeAccelerator(binding);
+        if (normalized)
+            currentNormSet.add(normalized);
+    }
+
+    const nextNormSet = new Set<string>();
+    for (const binding of nextClean) {
+        const normalized = normalizeAccelerator(binding);
+        if (normalized)
+            nextNormSet.add(normalized);
+    }
+
+    const added: string[] = [];
+    const kept: string[] = [];
+    const seenNext = new Set<string>();
+    for (const binding of nextClean) {
+        const normalized = normalizeAccelerator(binding);
+        if (!normalized || seenNext.has(normalized))
+            continue;
+        seenNext.add(normalized);
+        if (currentNormSet.has(normalized))
+            kept.push(binding);
+        else
+            added.push(binding);
+    }
+
+    const removed: string[] = [];
+    const seenCurrent = new Set<string>();
+    for (const binding of currentClean) {
+        const normalized = normalizeAccelerator(binding);
+        if (!normalized || seenCurrent.has(normalized))
+            continue;
+        seenCurrent.add(normalized);
+        if (!nextNormSet.has(normalized))
+            removed.push(binding);
+    }
+
+    const reorderedOnly =
+        added.length === 0 &&
+        removed.length === 0 &&
+        !areBindingsEqual(currentClean, nextClean);
+
+    return {added, removed, kept, reorderedOnly};
 }
 
 /**
