@@ -1,7 +1,14 @@
 import {
     BACKUP_FORMAT,
     BACKUP_VERSION,
+    MAX_ACCELERATOR_LENGTH,
+    MAX_BACKUP_CUSTOM_COMMANDS,
+    MAX_BACKUP_ENTRIES,
+    MAX_BACKUP_FILE_BYTES,
+    MAX_BINDINGS_PER_ENTRY,
+    MAX_CUSTOM_FIELD_LENGTH,
     createBackup,
+    hasUnsafeControlOrBidiChars,
     parseBackup,
     serializeBackup,
 } from '../dist/core/backupCodec.js';
@@ -398,6 +405,133 @@ export function buildBackupCodecSuite() {
             ],
         }));
         assertEqual(sameNameDiffCmd.ok, true);
+    });
+
+    suite.test('hasUnsafeControlOrBidiChars flags control bytes and BiDi overrides while allowing UTF-8', () => {
+        assertEqual(hasUnsafeControlOrBidiChars('ptyxis --new-window'), false);
+        assertEqual(hasUnsafeControlOrBidiChars('Özel Komut — Запуск'), false);
+        assertEqual(hasUnsafeControlOrBidiChars('cmd\0hidden'), true);
+        assertEqual(hasUnsafeControlOrBidiChars('cmd\nrm -rf /'), true);
+        assertEqual(hasUnsafeControlOrBidiChars('cmd\r\nfoo'), true);
+        assertEqual(hasUnsafeControlOrBidiChars('safe \u202e evil'), true);
+        assertEqual(hasUnsafeControlOrBidiChars('safe \u2066 evil'), true);
+        assertEqual(hasUnsafeControlOrBidiChars('safe \u200f evil'), true);
+        assertEqual(hasUnsafeControlOrBidiChars('safe \u061c evil'), true);
+    });
+
+    suite.test('rejects control characters and BiDi spoofing in entries, custom commands, and bindings', () => {
+        const payloads = [
+            {
+                entries: [{schemaId: 'org.gnome.wm\0bad', key: 'close', bindings: []}],
+                customCommands: [],
+            },
+            {
+                entries: [{schemaId: 'org.gnome.wm', key: 'close\nfoo', bindings: []}],
+                customCommands: [],
+            },
+            {
+                entries: [{schemaId: 'org.gnome.wm', key: 'close', bindings: ['<Alt>F4\u202e']}],
+                customCommands: [],
+            },
+            {
+                entries: [],
+                customCommands: [{name: 'Term\0', command: 'ptyxis', bindings: []}],
+            },
+            {
+                entries: [],
+                customCommands: [{name: 'Term', command: 'ptyxis\nwhoami', bindings: []}],
+            },
+            {
+                entries: [],
+                customCommands: [{name: 'Term', command: 'echo \u202e hidden', bindings: []}],
+            },
+            {
+                entries: [],
+                customCommands: [{name: 'Term', command: 'ptyxis', bindings: ['<Super>t\x1b']}],
+            },
+        ];
+
+        for (const payload of payloads) {
+            const res = parseBackup(JSON.stringify({
+                format: BACKUP_FORMAT,
+                version: 2,
+                ...payload,
+            }));
+            assertEqual(res.ok, false, `expected unsafe payload to fail: ${JSON.stringify(payload)}`);
+        }
+    });
+
+    suite.test('enforces size, entry count, custom command count, binding count, and field length caps', () => {
+        const oversizedJson = ' '.repeat(MAX_BACKUP_FILE_BYTES + 1);
+        assertEqual(parseBackup(oversizedJson).ok, false);
+
+        const tooManyEntries = Array.from({length: MAX_BACKUP_ENTRIES + 1}, (_, i) => ({
+            schemaId: 'org.gnome.desktop.wm.keybindings',
+            key: `k-${i}`,
+            bindings: [],
+        }));
+        assertEqual(
+            parseBackup(JSON.stringify({
+                format: BACKUP_FORMAT,
+                version: 2,
+                entries: tooManyEntries,
+                customCommands: [],
+            })).ok,
+            false
+        );
+
+        const tooManyCustom = Array.from({length: MAX_BACKUP_CUSTOM_COMMANDS + 1}, (_, i) => ({
+            name: `Cmd ${i}`,
+            command: `echo ${i}`,
+            bindings: [],
+        }));
+        assertEqual(
+            parseBackup(JSON.stringify({
+                format: BACKUP_FORMAT,
+                version: 2,
+                entries: [],
+                customCommands: tooManyCustom,
+            })).ok,
+            false
+        );
+
+        const tooManyBindings = Array.from(
+            {length: MAX_BINDINGS_PER_ENTRY + 1},
+            (_, i) => `<Super>F${i + 1}`
+        );
+        assertEqual(
+            parseBackup(JSON.stringify({
+                format: BACKUP_FORMAT,
+                version: 2,
+                entries: [],
+                customCommands: [{name: 'Flood', command: 'echo hi', bindings: tooManyBindings}],
+            })).ok,
+            false
+        );
+
+        const tooLongCommand = parseBackup(JSON.stringify({
+            format: BACKUP_FORMAT,
+            version: 2,
+            entries: [],
+            customCommands: [
+                {name: 'Long', command: 'a'.repeat(MAX_CUSTOM_FIELD_LENGTH + 1), bindings: []},
+            ],
+        }));
+        assertEqual(tooLongCommand.ok, false);
+
+        const tooLongAccel = parseBackup(JSON.stringify({
+            format: BACKUP_FORMAT,
+            version: 2,
+            entries: [
+                {
+                    schemaId: 'org.gnome.desktop.wm.keybindings',
+                    key: 'close',
+                    bindings: ['<Super>' + 'a'.repeat(MAX_ACCELERATOR_LENGTH)],
+                },
+            ],
+            customCommands: [],
+        }));
+        assertEqual(tooLongAccel.ok, false);
     });
 
     return suite;
