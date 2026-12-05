@@ -16,6 +16,21 @@ export interface ImportConfirmAlertDialogLike {
     connect(signal: 'closed', callback: () => void): unknown;
 }
 
+export interface PreviewDialogLike {
+    connect(signal: 'closed', callback: () => void): unknown;
+    close(): void;
+}
+
+export interface PreviewButtonLike {
+    connect(signal: 'clicked', callback: () => void): unknown;
+    set_sensitive(sensitive: boolean): void;
+}
+
+export interface PreviewDialogLifecycleCallbacks {
+    onConfirm: () => void;
+    onClosed: () => void;
+}
+
 export interface BackupImportPreviewDialogOptions {
     window: any;
     plan: BackupImportPlan;
@@ -52,6 +67,50 @@ export function bindImportConfirmSignals(
             return;
         decided = true;
         onDecision(normalizeImportConfirmDecision(responseId));
+    });
+}
+
+/**
+ * Lock header-bar Cancel/Import button actions on first click so clicks during
+ * the Adw.Dialog close animation cannot flip the decision before `closed` fires.
+ */
+export function bindPreviewDialogLifecycle(
+    dialog: PreviewDialogLike,
+    cancelButton: PreviewButtonLike,
+    importButton: PreviewButtonLike,
+    {onConfirm, onClosed}: PreviewDialogLifecycleCallbacks
+): void {
+    let closing = false;
+    let confirmed = false;
+    let closedHandled = false;
+
+    const beginClose = (shouldConfirm: boolean): void => {
+        if (closing || closedHandled)
+            return;
+        closing = true;
+        confirmed = shouldConfirm;
+        cancelButton.set_sensitive(false);
+        importButton.set_sensitive(false);
+        dialog.close();
+    };
+
+    cancelButton.connect('clicked', () => {
+        beginClose(false);
+    });
+    importButton.connect('clicked', () => {
+        beginClose(true);
+    });
+
+    dialog.connect('closed', () => {
+        if (closedHandled)
+            return;
+        closedHandled = true;
+        try {
+            if (confirmed)
+                onConfirm();
+        } finally {
+            onClosed();
+        }
     });
 }
 
@@ -373,28 +432,12 @@ export function openBackupImportPreviewDialog({
     toolbarView.set_content(page);
     dialog.set_child(toolbarView);
 
-    let confirmed = false;
-    let closedHandled = false;
-
-    cancelButton.connect('clicked', () => {
-        dialog.close();
-    });
-    importButton.connect('clicked', () => {
-        confirmed = true;
-        dialog.close();
-    });
-
-    dialog.connect('closed', () => {
-        if (closedHandled)
-            return;
-        closedHandled = true;
-        previewDialogOpen = false;
-        try {
-            if (confirmed)
-                onConfirm();
-        } finally {
+    bindPreviewDialogLifecycle(dialog, cancelButton, importButton, {
+        onConfirm,
+        onClosed: () => {
+            previewDialogOpen = false;
             onClosed();
-        }
+        },
     });
 
     dialog.present(window);

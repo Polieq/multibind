@@ -1,5 +1,6 @@
 import {
     bindImportConfirmSignals,
+    bindPreviewDialogLifecycle,
     buildImportPreviewSummary,
     formatSkippedReason,
     normalizeImportConfirmDecision,
@@ -99,6 +100,85 @@ export function buildBackupImportPreviewDialogSuite() {
             assert(summary.includes('1 skipped'));
         }
     );
+
+    suite.test('bindPreviewDialogLifecycle locks first button click during close animation', () => {
+        const makeButton = () => {
+            const listeners = [];
+            return {
+                sensitive: true,
+                set_sensitive(v) {
+                    this.sensitive = v;
+                },
+                connect(signal, cb) {
+                    if (signal === 'clicked')
+                        listeners.push(cb);
+                },
+                click() {
+                    for (const cb of listeners)
+                        cb();
+                },
+            };
+        };
+
+        const makeDialog = () => {
+            const listeners = new Map();
+            let closeCalls = 0;
+            return {
+                get closeCalls() {
+                    return closeCalls;
+                },
+                connect(signal, cb) {
+                    const list = listeners.get(signal) ?? [];
+                    list.push(cb);
+                    listeners.set(signal, list);
+                },
+                close() {
+                    closeCalls++;
+                },
+                emitClosed() {
+                    for (const cb of listeners.get('closed') ?? [])
+                        cb();
+                },
+            };
+        };
+
+        // Clicking Cancel then Import before closed must NOT confirm
+        const dlg1 = makeDialog();
+        const cancel1 = makeButton();
+        const import1 = makeButton();
+        let confirmed1 = 0;
+        let closed1 = 0;
+        bindPreviewDialogLifecycle(dlg1, cancel1, import1, {
+            onConfirm: () => confirmed1++,
+            onClosed: () => closed1++,
+        });
+        cancel1.click();
+        import1.click();
+        dlg1.emitClosed();
+        assertEqual(dlg1.closeCalls, 1);
+        assertEqual(cancel1.sensitive, false);
+        assertEqual(import1.sensitive, false);
+        assertEqual(confirmed1, 0);
+        assertEqual(closed1, 1);
+
+        // Clicking Import then Cancel before closed must still confirm once
+        const dlg2 = makeDialog();
+        const cancel2 = makeButton();
+        const import2 = makeButton();
+        let confirmed2 = 0;
+        let closed2 = 0;
+        bindPreviewDialogLifecycle(dlg2, cancel2, import2, {
+            onConfirm: () => confirmed2++,
+            onClosed: () => closed2++,
+        });
+        import2.click();
+        cancel2.click();
+        dlg2.emitClosed();
+        dlg2.emitClosed();
+        assertEqual(dlg2.closeCalls, 1);
+        assertEqual(confirmed2, 1);
+        assertEqual(closed2, 1);
+    });
 
     return suite;
 }
