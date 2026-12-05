@@ -5,8 +5,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibind 0.2.0\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:51+0300\n"
+"Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
+"POT-Creation-Date: 2026-12-06 00:26+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
 "Last-Translator: MultiBind Contributors\n"
 "Language-Team: Spanish\n"
@@ -140,6 +140,80 @@ msgstr "Ya utiliza el valor predeterminado del esquema GSettings"
 msgid "No shortcuts assigned"
 msgstr "Sin atajos asignados"
 
+msgid "Not available on this system"
+msgstr "No disponible en este sistema"
+
+msgid "Read-only or single-binding only"
+msgstr "Solo lectura o asignación única"
+
+#, javascript-format
+msgid "%d built-in updated"
+msgstr "%d integrados actualizados"
+
+#, javascript-format
+msgid "%d custom created"
+msgstr "%d personalizados creados"
+
+#, javascript-format
+msgid "%d custom updated"
+msgstr "%d personalizados actualizados"
+
+#, javascript-format
+msgid "%d unchanged"
+msgstr "%d sin cambios"
+
+#, javascript-format
+msgid "%d skipped"
+msgstr "%d omitidos"
+
+msgid "Unchanged shortcut"
+msgstr "Atajo sin cambios"
+
+msgid "Added shortcut"
+msgstr "Atajo añadido"
+
+msgid "Removed shortcut"
+msgstr "Atajo eliminado"
+
+msgid "Order changed"
+msgstr "Orden modificado"
+
+msgid "Will be disabled"
+msgstr "Se desactivará"
+
+msgid "Import Preview"
+msgstr "Vista previa de importación"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Import"
+msgstr "Importar"
+
+msgid "Import Summary"
+msgstr "Resumen de importación"
+
+#, javascript-format
+msgid "Built-in Shortcuts (%d)"
+msgstr "Atajos integrados (%d)"
+
+#, javascript-format
+msgid "New Custom Commands (%d)"
+msgstr "Nuevos comandos personalizados (%d)"
+
+#, javascript-format
+msgid "Updated Custom Commands (%d)"
+msgstr "Comandos personalizados actualizados (%d)"
+
+#, javascript-format
+msgid "%d Skipped Entry"
+msgid_plural "%d Skipped Entries"
+msgstr[0] "%d entrada omitida"
+msgstr[1] "%d entradas omitidas"
+
+msgid "Unavailable or read-only shortcuts that will not be modified"
+msgstr "Atajos no disponibles o de solo lectura que no se modificarán"
+
 #, javascript-format
 msgid "%1$s (%2$s, static hardware binding)"
 msgstr "%1$s (%2$s, asignación estática de hardware)"
@@ -181,9 +255,6 @@ msgstr ""
 
 msgid "Shortcut Conflict Detected"
 msgstr "Conflicto de atajo detectado"
-
-msgid "Cancel"
-msgstr "Cancelar"
 
 msgid "Keep Both"
 msgstr "Mantener ambos"
@@ -511,20 +582,8 @@ msgstr ""
 "Esta copia de seguridad aplicará: %1$s. %2$d ya coinciden y %3$d no "
 "disponibles o de solo lectura se omitirán."
 
-msgid "Import"
-msgstr "Importar"
-
-#, javascript-format
-msgid "%d built-in updated"
-msgstr "%d integrados actualizados"
-
-#, javascript-format
-msgid "%d custom created"
-msgstr "%d personalizados creados"
-
-#, javascript-format
-msgid "%d custom updated"
-msgstr "%d personalizados actualizados"
+msgid "Preview Changes…"
+msgstr "Vista previa de cambios…"
 
 msgid "0 changes"
 msgstr "0 cambios"
@@ -577,8 +636,7 @@ msgstr "Denegado"
 
 msgid ""
 "Not requested yet: GNOME will ask for permission when capturing a shortcut"
-msgstr ""
-"Aún no solicitado: GNOME pedirá permiso al capturar un atajo"
+msgstr "Aún no solicitado: GNOME pedirá permiso al capturar un atajo"
 
 msgid "Not Set"
 msgstr "Sin definir"

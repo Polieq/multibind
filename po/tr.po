@@ -5,8 +5,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibind 0.2.0\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:51+0300\n"
+"Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
+"POT-Creation-Date: 2026-12-06 00:26+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
 "Last-Translator: MultiBind Contributors\n"
 "Language-Team: Turkish\n"
@@ -139,6 +139,80 @@ msgstr "Zaten GSettings şema varsayılanı kullanılıyor"
 msgid "No shortcuts assigned"
 msgstr "Atanmış kısayol yok"
 
+msgid "Not available on this system"
+msgstr "Bu sistemde mevcut değil"
+
+msgid "Read-only or single-binding only"
+msgstr "Salt okunur veya yalnızca tek atama"
+
+#, javascript-format
+msgid "%d built-in updated"
+msgstr "%d yerleşik güncellendi"
+
+#, javascript-format
+msgid "%d custom created"
+msgstr "%d özel oluşturuldu"
+
+#, javascript-format
+msgid "%d custom updated"
+msgstr "%d özel güncellendi"
+
+#, javascript-format
+msgid "%d unchanged"
+msgstr "%d değişmedi"
+
+#, javascript-format
+msgid "%d skipped"
+msgstr "%d atlandı"
+
+msgid "Unchanged shortcut"
+msgstr "Değişmeyen kısayol"
+
+msgid "Added shortcut"
+msgstr "Eklenen kısayol"
+
+msgid "Removed shortcut"
+msgstr "Kaldırılan kısayol"
+
+msgid "Order changed"
+msgstr "Sıra değişti"
+
+msgid "Will be disabled"
+msgstr "Devre dışı bırakılacak"
+
+msgid "Import Preview"
+msgstr "İçe Aktarma Önizlemesi"
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Import"
+msgstr "İçe Aktar"
+
+msgid "Import Summary"
+msgstr "İçe Aktarma Özeti"
+
+#, javascript-format
+msgid "Built-in Shortcuts (%d)"
+msgstr "Yerleşik Kısayollar (%d)"
+
+#, javascript-format
+msgid "New Custom Commands (%d)"
+msgstr "Yeni Özel Komutlar (%d)"
+
+#, javascript-format
+msgid "Updated Custom Commands (%d)"
+msgstr "Güncellenen Özel Komutlar (%d)"
+
+#, javascript-format
+msgid "%d Skipped Entry"
+msgid_plural "%d Skipped Entries"
+msgstr[0] "%d Atlanan Girdi"
+msgstr[1] "%d Atlanan Girdi"
+
+msgid "Unavailable or read-only shortcuts that will not be modified"
+msgstr "Değiştirilmeyecek kullanılamayan veya salt okunur kısayollar"
+
 #, javascript-format
 msgid "%1$s (%2$s, static hardware binding)"
 msgstr "%1$s (%2$s, statik donanım ataması)"
@@ -180,9 +254,6 @@ msgstr ""
 
 msgid "Shortcut Conflict Detected"
 msgstr "Kısayol Çakışması Algılandı"
-
-msgid "Cancel"
-msgstr "İptal"
 
 msgid "Keep Both"
 msgstr "İkisini de Koru"
@@ -503,20 +574,8 @@ msgstr ""
 "Bu yedek şunları uygulayacak: %1$s. %2$d kayıt zaten eşleşiyor ve "
 "kullanılamayan veya salt okunur %3$d kayıt atlanacak."
 
-msgid "Import"
-msgstr "İçe Aktar"
-
-#, javascript-format
-msgid "%d built-in updated"
-msgstr "%d yerleşik güncellendi"
-
-#, javascript-format
-msgid "%d custom created"
-msgstr "%d özel oluşturuldu"
-
-#, javascript-format
-msgid "%d custom updated"
-msgstr "%d özel güncellendi"
+msgid "Preview Changes…"
+msgstr "Değişiklikleri Önizle…"
 
 msgid "0 changes"
 msgstr "0 değişiklik"
@@ -551,7 +610,9 @@ msgid "Request Access…"
 msgstr "Erişim İste…"
 
 msgid "Allowed: MultiBind can capture shortcuts reserved by GNOME"
-msgstr "İzin verildi: MultiBind, GNOME tarafından kullanılan kısayolları yakalayabilir"
+msgstr ""
+"İzin verildi: MultiBind, GNOME tarafından kullanılan kısayolları "
+"yakalayabilir"
 
 msgid "Allowed"
 msgstr "İzin Verildi"
@@ -568,8 +629,7 @@ msgstr "Reddedildi"
 
 msgid ""
 "Not requested yet: GNOME will ask for permission when capturing a shortcut"
-msgstr ""
-"Henüz istenmedi: kısayol yakalarken GNOME sizden izin isteyecektir"
+msgstr "Henüz istenmedi: kısayol yakalarken GNOME sizden izin isteyecektir"
 
 msgid "Not Set"
 msgstr "Ayarlanmadı"

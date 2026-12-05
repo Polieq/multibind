@@ -5,8 +5,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibind 0.2.0\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:51+0300\n"
+"Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
+"POT-Creation-Date: 2026-12-06 00:26+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
 "Last-Translator: MultiBind Contributors\n"
 "Language-Team: French\n"
@@ -140,6 +140,80 @@ msgstr "Utilise déjà la valeur par défaut du schéma GSettings"
 msgid "No shortcuts assigned"
 msgstr "Aucun raccourci attribué"
 
+msgid "Not available on this system"
+msgstr "Non disponible sur ce système"
+
+msgid "Read-only or single-binding only"
+msgstr "Lecture seule ou raccourci unique uniquement"
+
+#, javascript-format
+msgid "%d built-in updated"
+msgstr "%d intégrés mis à jour"
+
+#, javascript-format
+msgid "%d custom created"
+msgstr "%d personnalisés créés"
+
+#, javascript-format
+msgid "%d custom updated"
+msgstr "%d personnalisés mis à jour"
+
+#, javascript-format
+msgid "%d unchanged"
+msgstr "%d inchangés"
+
+#, javascript-format
+msgid "%d skipped"
+msgstr "%d ignorés"
+
+msgid "Unchanged shortcut"
+msgstr "Raccourci inchangé"
+
+msgid "Added shortcut"
+msgstr "Raccourci ajouté"
+
+msgid "Removed shortcut"
+msgstr "Raccourci supprimé"
+
+msgid "Order changed"
+msgstr "Ordre modifié"
+
+msgid "Will be disabled"
+msgstr "Sera désactivé"
+
+msgid "Import Preview"
+msgstr "Aperçu de l'importation"
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Import"
+msgstr "Importer"
+
+msgid "Import Summary"
+msgstr "Résumé de l'importation"
+
+#, javascript-format
+msgid "Built-in Shortcuts (%d)"
+msgstr "Raccourcis intégrés (%d)"
+
+#, javascript-format
+msgid "New Custom Commands (%d)"
+msgstr "Nouvelles commandes personnalisées (%d)"
+
+#, javascript-format
+msgid "Updated Custom Commands (%d)"
+msgstr "Commandes personnalisées mises à jour (%d)"
+
+#, javascript-format
+msgid "%d Skipped Entry"
+msgid_plural "%d Skipped Entries"
+msgstr[0] "%d entrée ignorée"
+msgstr[1] "%d entrées ignorées"
+
+msgid "Unavailable or read-only shortcuts that will not be modified"
+msgstr "Raccourcis non disponibles ou en lecture seule qui ne seront pas modifiés"
+
 #, javascript-format
 msgid "%1$s (%2$s, static hardware binding)"
 msgstr "%1$s (%2$s, raccourci matériel statique)"
@@ -182,9 +256,6 @@ msgstr ""
 
 msgid "Shortcut Conflict Detected"
 msgstr "Conflit de raccourci détecté"
-
-msgid "Cancel"
-msgstr "Annuler"
 
 msgid "Keep Both"
 msgstr "Conserver les deux"
@@ -514,20 +585,8 @@ msgstr ""
 "Cette sauvegarde appliquera : %1$s. %2$d correspondent déjà et %3$d "
 "indisponibles ou en lecture seule seront ignorés."
 
-msgid "Import"
-msgstr "Importer"
-
-#, javascript-format
-msgid "%d built-in updated"
-msgstr "%d intégrés mis à jour"
-
-#, javascript-format
-msgid "%d custom created"
-msgstr "%d personnalisés créés"
-
-#, javascript-format
-msgid "%d custom updated"
-msgstr "%d personnalisés mis à jour"
+msgid "Preview Changes…"
+msgstr "Aperçu des modifications…"
 
 msgid "0 changes"
 msgstr "0 modification"

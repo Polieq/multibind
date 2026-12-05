@@ -1,14 +1,14 @@
-# Translation template for MultiBind.
-# Copyright (C) 2026 Polieq
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR Polieq
 # This file is distributed under the same license as the MultiBind package.
-# Polieq <https://github.com/Polieq/multibind>, 2026.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 #, fuzzy
 msgid ""
 msgstr ""
 "Project-Id-Version: MultiBind 0.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
-"POT-Creation-Date: 2026-12-05 01:08+0300\n"
+"POT-Creation-Date: 2026-12-06 00:26+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -32,7 +32,7 @@ msgstr ""
 msgid "keyboard;shortcuts;keybindings;hotkeys;custom;"
 msgstr ""
 
-#: data/io.github.polieq.MultiBind.gschema.xml:6 src/ui/window.ts:993
+#: data/io.github.polieq.MultiBind.gschema.xml:6 src/ui/window.ts:1026
 msgid "Show static hardware bindings"
 msgstr ""
 
@@ -106,6 +106,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/actionRow.ts:137 src/ui/actionRow.ts:145 src/ui/actionRow.ts:179
+#: src/ui/backupImportPreviewDialog.ts:278
 msgid "Disabled"
 msgstr ""
 
@@ -154,64 +155,155 @@ msgstr ""
 msgid "No shortcuts assigned"
 msgstr ""
 
-#: src/ui/conflictDialog.ts:29
+#: src/ui/backupImportPreviewDialog.ts:119
+msgid "Not available on this system"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:120
+msgid "Read-only or single-binding only"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:126 src/ui/window.ts:936
+#, javascript-format
+msgid "%d built-in updated"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:128 src/ui/window.ts:938
+#, javascript-format
+msgid "%d custom created"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:130 src/ui/window.ts:940
+#, javascript-format
+msgid "%d custom updated"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:133
+#, javascript-format
+msgid "%d unchanged"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:134
+#, javascript-format
+msgid "%d skipped"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:163
+msgid "Unchanged shortcut"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:184
+msgid "Added shortcut"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:184
+msgid "Removed shortcut"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:246
+msgid "Order changed"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:256
+msgid "Will be disabled"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:311
+msgid "Import Preview"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:324 src/ui/conflictDialog.ts:141
+#: src/ui/customCommandDialog.ts:68 src/ui/shortcutCaptureDialog.ts:126
+#: src/ui/window.ts:474 src/ui/window.ts:918
+msgid "Cancel"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:329 src/ui/window.ts:920
+msgid "Import"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:339
+msgid "Import Summary"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:347
+#, javascript-format
+msgid "Built-in Shortcuts (%d)"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:367
+#, javascript-format
+msgid "New Custom Commands (%d)"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:381
+#, javascript-format
+msgid "Updated Custom Commands (%d)"
+msgstr ""
+
+#: src/ui/backupImportPreviewDialog.ts:402
+#, javascript-format
+msgid "%d Skipped Entry"
+msgid_plural "%d Skipped Entries"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/backupImportPreviewDialog.ts:407
+msgid "Unavailable or read-only shortcuts that will not be modified"
+msgstr ""
+
+#: src/ui/conflictDialog.ts:67
 #, javascript-format
 msgid "%1$s (%2$s, static hardware binding)"
 msgstr ""
 
-#: src/ui/conflictDialog.ts:31
+#: src/ui/conflictDialog.ts:69
 #, javascript-format
 msgid "%1$s (%2$s, single-binding only)"
 msgstr ""
 
-#: src/ui/conflictDialog.ts:32
+#: src/ui/conflictDialog.ts:70
 #, javascript-format
 msgid "%1$s (%2$s)"
 msgstr ""
 
-#: src/ui/conflictDialog.ts:59
+#: src/ui/conflictDialog.ts:97
 msgid "This shortcut is already assigned to:"
 msgstr ""
 
-#: src/ui/conflictDialog.ts:68
+#: src/ui/conflictDialog.ts:106
 #, javascript-format
 msgid ""
 "Choose \"Reassign\" to move it to \"%s\", or \"Keep Both\" to leave all "
 "assignments active."
 msgstr ""
 
-#: src/ui/conflictDialog.ts:77
+#: src/ui/conflictDialog.ts:115
 #, javascript-format
 msgid ""
 "Choose \"Reassign\" to remove it from writable actions and add it to \"%s\" "
 "(read-only/single bindings will remain unchanged), or \"Keep Both\"."
 msgstr ""
 
-#: src/ui/conflictDialog.ts:85
+#: src/ui/conflictDialog.ts:123
 msgid ""
 "The conflicting binding is read-only or single-binding only and cannot be "
 "reassigned automatically. You can cancel or keep both."
 msgstr ""
 
-#: src/ui/conflictDialog.ts:91
+#: src/ui/conflictDialog.ts:129
 msgid "Shortcut Conflict Detected"
 msgstr ""
 
-#: src/ui/conflictDialog.ts:103 src/ui/customCommandDialog.ts:68
-#: src/ui/shortcutCaptureDialog.ts:126 src/ui/window.ts:470
-#: src/ui/window.ts:914
-msgid "Cancel"
-msgstr ""
-
-#: src/ui/conflictDialog.ts:104
+#: src/ui/conflictDialog.ts:142
 msgid "Keep Both"
 msgstr ""
 
-#: src/ui/conflictDialog.ts:106
+#: src/ui/conflictDialog.ts:144
 msgid "Reassign"
 msgstr ""
 
-#: src/ui/conflictsPage.ts:55 src/ui/window.ts:248 src/ui/window.ts:1460
+#: src/ui/conflictsPage.ts:55 src/ui/window.ts:252 src/ui/window.ts:1493
 msgid "Conflicts"
 msgstr ""
 
@@ -422,65 +514,65 @@ msgstr ""
 msgid "This shortcut is already assigned to this action."
 msgstr ""
 
-#: src/ui/window.ts:95
+#: src/ui/window.ts:99
 msgid "JSON Backups (*.json)"
 msgstr ""
 
-#: src/ui/window.ts:243
+#: src/ui/window.ts:247
 msgid "All Shortcuts"
 msgstr ""
 
-#: src/ui/window.ts:246
+#: src/ui/window.ts:250
 msgid "Multiple Bindings"
 msgstr ""
 
-#: src/ui/window.ts:280 src/ui/window.ts:1434
+#: src/ui/window.ts:284 src/ui/window.ts:1467
 msgid "Shortcuts"
 msgstr ""
 
-#: src/ui/window.ts:287
+#: src/ui/window.ts:291
 msgid "GNOME Keybindings"
 msgstr ""
 
-#: src/ui/window.ts:289
+#: src/ui/window.ts:293
 msgid ""
 "Inspect and edit multi-binding GNOME shortcuts and custom commands. Expand "
 "any editable action to add, remove, or edit shortcuts."
 msgstr ""
 
-#: src/ui/window.ts:294
+#: src/ui/window.ts:298
 msgid "New Custom Command…"
 msgstr ""
 
-#: src/ui/window.ts:315
+#: src/ui/window.ts:319
 msgid "Category"
 msgstr ""
 
-#: src/ui/window.ts:321
+#: src/ui/window.ts:325
 msgid "Filter by action, command, key, schema, or shortcut"
 msgstr ""
 
-#: src/ui/window.ts:393
+#: src/ui/window.ts:397
 #, javascript-format
 msgid "Added shortcut to \"%s\""
 msgstr ""
 
-#: src/ui/window.ts:409
+#: src/ui/window.ts:413
 #, javascript-format
 msgid "Added shortcut to \"%s\" (kept existing bindings)"
 msgstr ""
 
-#: src/ui/window.ts:417
+#: src/ui/window.ts:421
 #, javascript-format
 msgid "Reassigned shortcut to \"%s\""
 msgstr ""
 
-#: src/ui/window.ts:433
+#: src/ui/window.ts:437
 #, javascript-format
 msgid "Reset \"%s\" to default"
 msgstr ""
 
-#: src/ui/window.ts:456
+#: src/ui/window.ts:460
 #, javascript-format
 msgid ""
 "Delete \"%1$s\" and remove its %2$d assigned shortcut from GNOME settings?"
@@ -489,303 +581,288 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window.ts:463
+#: src/ui/window.ts:467
 #, javascript-format
 msgid "Delete \"%s\" from GNOME settings?"
 msgstr ""
 
-#: src/ui/window.ts:466
+#: src/ui/window.ts:470
 msgid "Delete Custom Command?"
 msgstr ""
 
-#: src/ui/window.ts:471
+#: src/ui/window.ts:475
 msgid "Delete"
 msgstr ""
 
-#: src/ui/window.ts:485
+#: src/ui/window.ts:489
 #, javascript-format
 msgid "Deleted custom command \"%s\""
 msgstr ""
 
-#: src/ui/window.ts:571
+#: src/ui/window.ts:575
 msgid "No matching shortcuts."
 msgstr ""
 
-#: src/ui/window.ts:574
+#: src/ui/window.ts:578
 #, javascript-format
 msgid "%d discovered action"
 msgid_plural "%d discovered actions"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window.ts:725 src/ui/window.ts:1238
+#: src/ui/window.ts:729 src/ui/window.ts:1271
 msgid "Export Shortcuts Backup"
 msgstr ""
 
-#: src/ui/window.ts:739
+#: src/ui/window.ts:743
 #, javascript-format
 msgid "Export failed: %s"
 msgstr ""
 
-#: src/ui/window.ts:765
+#: src/ui/window.ts:769
 #, javascript-format
 msgid "Exported shortcuts backup to %s"
 msgstr ""
 
-#: src/ui/window.ts:769
+#: src/ui/window.ts:773
 #, javascript-format
 msgid "Failed to write backup: %s"
 msgstr ""
 
-#: src/ui/window.ts:793 src/ui/window.ts:1265
+#: src/ui/window.ts:797 src/ui/window.ts:1298
 msgid "Import Shortcuts Backup"
 msgstr ""
 
-#: src/ui/window.ts:806
+#: src/ui/window.ts:810
 #, javascript-format
 msgid "Import failed: %s"
 msgstr ""
 
-#: src/ui/window.ts:830
+#: src/ui/window.ts:834
 #, javascript-format
 msgid "Failed to read backup file: %s"
 msgstr ""
 
-#: src/ui/window.ts:855
+#: src/ui/window.ts:859
 #, javascript-format
 msgid "Backup matches current shortcuts (%1$d unchanged, %2$d skipped)"
 msgstr ""
 
-#: src/ui/window.ts:869
+#: src/ui/window.ts:873
 #, javascript-format
 msgid "%d built-in shortcut action updated"
 msgid_plural "%d built-in shortcut actions updated"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window.ts:881
+#: src/ui/window.ts:885
 #, javascript-format
 msgid "%d custom command created"
 msgid_plural "%d custom commands created"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window.ts:893
+#: src/ui/window.ts:897
 #, javascript-format
 msgid "%d custom command updated"
 msgid_plural "%d custom commands updated"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window.ts:903
+#: src/ui/window.ts:907
 msgid "Import Shortcuts Backup?"
 msgstr ""
 
-#: src/ui/window.ts:906
+#: src/ui/window.ts:910
 #, javascript-format
 msgid ""
 "This backup will apply: %1$s. %2$d already match and %3$d unavailable or "
 "read-only will be skipped."
 msgstr ""
 
-#: src/ui/window.ts:915
-msgid "Import"
-msgstr ""
-
-#: src/ui/window.ts:931
-#, javascript-format
-msgid "%d built-in updated"
-msgstr ""
-
-#: src/ui/window.ts:933
-#, javascript-format
-msgid "%d custom created"
-msgstr ""
-
-#: src/ui/window.ts:935
-#, javascript-format
-msgid "%d custom updated"
-msgstr ""
-
-#: src/ui/window.ts:937
-msgid "0 changes"
+#: src/ui/window.ts:919
+msgid "Preview Changes…"
 msgstr ""
 
 #: src/ui/window.ts:942
+msgid "0 changes"
+msgstr ""
+
+#: src/ui/window.ts:947
 #, javascript-format
 msgid "Imported backup: %1$s (%2$d skipped)"
 msgstr ""
 
-#: src/ui/window.ts:951
+#: src/ui/window.ts:956
 #, javascript-format
 msgid "Imported backup (%1$s) with %2$d error"
 msgid_plural "Imported backup (%1$s) with %2$d errors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window.ts:984 src/ui/window.ts:1483
+#: src/ui/window.ts:1017 src/ui/window.ts:1516
 msgid "Overview"
 msgstr ""
 
-#: src/ui/window.ts:989
+#: src/ui/window.ts:1022
 msgid "Preferences"
 msgstr ""
 
-#: src/ui/window.ts:994
+#: src/ui/window.ts:1027
 msgid "Include read-only media-keys *-static bindings for conflict visibility"
 msgstr ""
 
-#: src/ui/window.ts:1010
+#: src/ui/window.ts:1043
 msgid "System shortcut capture"
 msgstr ""
 
-#: src/ui/window.ts:1011
+#: src/ui/window.ts:1044
 msgid "Checking GNOME permission status…"
 msgstr ""
 
-#: src/ui/window.ts:1028
+#: src/ui/window.ts:1061
 msgid "Request Access…"
 msgstr ""
 
-#: src/ui/window.ts:1077
+#: src/ui/window.ts:1110
 msgid "Allowed: MultiBind can capture shortcuts reserved by GNOME"
 msgstr ""
 
-#: src/ui/window.ts:1079
+#: src/ui/window.ts:1112
 msgid "Allowed"
 msgstr ""
 
-#: src/ui/window.ts:1085
+#: src/ui/window.ts:1118
 msgid ""
 "Denied: GNOME blocks system shortcuts (such as Super combinations) during "
 "capture"
 msgstr ""
 
-#: src/ui/window.ts:1088
+#: src/ui/window.ts:1121
 msgid "Denied"
 msgstr ""
 
-#: src/ui/window.ts:1095
+#: src/ui/window.ts:1128
 msgid ""
 "Not requested yet: GNOME will ask for permission when capturing a shortcut"
 msgstr ""
 
-#: src/ui/window.ts:1098
+#: src/ui/window.ts:1131
 msgid "Not Set"
 msgstr ""
 
-#: src/ui/window.ts:1103
+#: src/ui/window.ts:1136
 msgid "Permission status unavailable on this session"
 msgstr ""
 
-#: src/ui/window.ts:1104
+#: src/ui/window.ts:1137
 msgid "Unavailable"
 msgstr ""
 
-#: src/ui/window.ts:1127 src/ui/window.ts:1185
+#: src/ui/window.ts:1160 src/ui/window.ts:1218
 msgid "System shortcut capture allowed."
 msgstr ""
 
-#: src/ui/window.ts:1128
+#: src/ui/window.ts:1161
 msgid "System shortcut capture was denied."
 msgstr ""
 
-#: src/ui/window.ts:1163
+#: src/ui/window.ts:1196
 msgid "Permission reset. Open Add Shortcut to trigger the GNOME prompt."
 msgstr ""
 
-#: src/ui/window.ts:1210
+#: src/ui/window.ts:1243
 #, javascript-format
 msgid "Failed to request permission: %s"
 msgstr ""
 
-#: src/ui/window.ts:1220
+#: src/ui/window.ts:1253
 #, javascript-format
 msgid "Failed to reset permission: %s"
 msgstr ""
 
-#: src/ui/window.ts:1229
+#: src/ui/window.ts:1262
 msgid "Backup & Recovery"
 msgstr ""
 
-#: src/ui/window.ts:1232
+#: src/ui/window.ts:1265
 msgid ""
 "Export or restore all multi-binding GNOME shortcuts and custom commands as "
 "JSON before making bulk changes."
 msgstr ""
 
-#: src/ui/window.ts:1240
+#: src/ui/window.ts:1273
 msgid ""
 "Save all multi-binding shortcuts and custom commands to a versioned JSON file"
 msgstr ""
 
-#: src/ui/window.ts:1245
+#: src/ui/window.ts:1278
 msgid "Export…"
 msgstr ""
 
-#: src/ui/window.ts:1267
+#: src/ui/window.ts:1300
 msgid ""
 "Preview and restore multi-binding shortcuts and custom commands from a JSON "
 "backup file"
 msgstr ""
 
-#: src/ui/window.ts:1272
+#: src/ui/window.ts:1305
 msgid "Import…"
 msgstr ""
 
-#: src/ui/window.ts:1294
+#: src/ui/window.ts:1327
 msgid "Discovery Summary"
 msgstr ""
 
-#: src/ui/window.ts:1295
+#: src/ui/window.ts:1328
 msgid "Live snapshot from installed GNOME GSettings schemas"
 msgstr ""
 
-#: src/ui/window.ts:1312
+#: src/ui/window.ts:1345
 msgid "Total discovered actions"
 msgstr ""
 
-#: src/ui/window.ts:1316
+#: src/ui/window.ts:1349
 msgid "Multi-binding capable (as)"
 msgstr ""
 
-#: src/ui/window.ts:1320
+#: src/ui/window.ts:1353
 msgid "Custom commands"
 msgstr ""
 
-#: src/ui/window.ts:1324
+#: src/ui/window.ts:1357
 msgid "Static hardware bindings"
 msgstr ""
 
-#: src/ui/window.ts:1328
+#: src/ui/window.ts:1361
 msgid "Single-binding only (s)"
 msgstr ""
 
-#: src/ui/window.ts:1332
+#: src/ui/window.ts:1365
 msgid "Actions with 2+ bindings"
 msgstr ""
 
-#: src/ui/window.ts:1336
+#: src/ui/window.ts:1369
 msgid "Conflicting accelerators"
 msgstr ""
 
-#: src/ui/window.ts:1415
+#: src/ui/window.ts:1448
 msgid "Failed to update shortcut."
 msgstr ""
 
-#: src/ui/window.ts:1453
+#: src/ui/window.ts:1486
 #, javascript-format
 msgid "Removed shortcut from \"%s\""
 msgstr ""
 
-#: src/ui/window.ts:1507
+#: src/ui/window.ts:1540
 msgid "About MultiBind"
 msgstr ""
 
-#: src/ui/window.ts:1508
+#: src/ui/window.ts:1541
 msgid "Quit"
 msgstr ""
 
-#: src/ui/window.ts:1513
+#: src/ui/window.ts:1546
 msgid "Main Menu"
 msgstr ""

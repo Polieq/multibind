@@ -5,8 +5,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibind 0.2.0\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 00:51+0300\n"
+"Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
+"POT-Creation-Date: 2026-12-06 00:26+0300\n"
 "PO-Revision-Date: 2026-12-04 22:00+0300\n"
 "Last-Translator: MultiBind Contributors\n"
 "Language-Team: Russian\n"
@@ -141,6 +141,81 @@ msgstr "Уже используется значение схемы GSettings п
 msgid "No shortcuts assigned"
 msgstr "Комбинации клавиш не назначены"
 
+msgid "Not available on this system"
+msgstr "Недоступно в этой системе"
+
+msgid "Read-only or single-binding only"
+msgstr "Только чтение или только одна привязка"
+
+#, javascript-format
+msgid "%d built-in updated"
+msgstr "встроенных обновлено: %d"
+
+#, javascript-format
+msgid "%d custom created"
+msgstr "пользовательских создано: %d"
+
+#, javascript-format
+msgid "%d custom updated"
+msgstr "пользовательских обновлено: %d"
+
+#, javascript-format
+msgid "%d unchanged"
+msgstr "без изменений: %d"
+
+#, javascript-format
+msgid "%d skipped"
+msgstr "пропущено: %d"
+
+msgid "Unchanged shortcut"
+msgstr "Комбинация без изменений"
+
+msgid "Added shortcut"
+msgstr "Добавленная комбинация"
+
+msgid "Removed shortcut"
+msgstr "Удалённая комбинация"
+
+msgid "Order changed"
+msgstr "Порядок изменён"
+
+msgid "Will be disabled"
+msgstr "Будет отключено"
+
+msgid "Import Preview"
+msgstr "Предпросмотр импорта"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Import"
+msgstr "Импортировать"
+
+msgid "Import Summary"
+msgstr "Сводка импорта"
+
+#, javascript-format
+msgid "Built-in Shortcuts (%d)"
+msgstr "Встроенные комбинации (%d)"
+
+#, javascript-format
+msgid "New Custom Commands (%d)"
+msgstr "Новые пользовательские команды (%d)"
+
+#, javascript-format
+msgid "Updated Custom Commands (%d)"
+msgstr "Обновлённые пользовательские команды (%d)"
+
+#, javascript-format
+msgid "%d Skipped Entry"
+msgid_plural "%d Skipped Entries"
+msgstr[0] "Пропущена %d запись"
+msgstr[1] "Пропущено %d записи"
+msgstr[2] "Пропущено %d записей"
+
+msgid "Unavailable or read-only shortcuts that will not be modified"
+msgstr "Недоступные или доступные только для чтения комбинации, которые не будут изменены"
+
 #, javascript-format
 msgid "%1$s (%2$s, static hardware binding)"
 msgstr "%1$s (%2$s, статическая аппаратная привязка)"
@@ -183,9 +258,6 @@ msgstr ""
 
 msgid "Shortcut Conflict Detected"
 msgstr "Обнаружен конфликт комбинаций клавиш"
-
-msgid "Cancel"
-msgstr "Отмена"
 
 msgid "Keep Both"
 msgstr "Оставить обе"
@@ -517,20 +589,8 @@ msgstr ""
 "Эта резервная копия применит: %1$s. Уже совпадают: %2$d, будут пропущены как "
 "недоступные или только для чтения: %3$d."
 
-msgid "Import"
-msgstr "Импортировать"
-
-#, javascript-format
-msgid "%d built-in updated"
-msgstr "встроенных обновлено: %d"
-
-#, javascript-format
-msgid "%d custom created"
-msgstr "пользовательских создано: %d"
-
-#, javascript-format
-msgid "%d custom updated"
-msgstr "пользовательских обновлено: %d"
+msgid "Preview Changes…"
+msgstr "Предпросмотр изменений…"
 
 msgid "0 changes"
 msgstr "0 изменений"
@@ -576,16 +636,15 @@ msgid ""
 "Denied: GNOME blocks system shortcuts (such as Super combinations) during "
 "capture"
 msgstr ""
-"Запрещено: GNOME блокирует системные комбинации (например, с клавишей "
-"Super) во время записи"
+"Запрещено: GNOME блокирует системные комбинации (например, с клавишей Super) "
+"во время записи"
 
 msgid "Denied"
 msgstr "Запрещено"
 
 msgid ""
 "Not requested yet: GNOME will ask for permission when capturing a shortcut"
-msgstr ""
-"Ещё не запрашивалось: GNOME запросит разрешение при записи комбинации"
+msgstr "Ещё не запрашивалось: GNOME запросит разрешение при записи комбинации"
 
 msgid "Not Set"
 msgstr "Не задано"
