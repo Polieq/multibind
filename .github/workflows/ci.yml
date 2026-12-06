@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & Test (Ubuntu 24.04 / GNOME 46)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            meson \
+            ninja-build \
+            gjs \
+            gir1.2-gtk-4.0 \
+            gir1.2-adw-1 \
+            libadwaita-1-dev \
+            libglib2.0-bin \
+            gsettings-desktop-schemas \
+            desktop-file-utils \
+            appstream \
+            gettext \
+            python3
+
+      - name: Install TypeScript devDependency
+        run: npm ci
+
+      - name: Typecheck TypeScript
+        run: make typecheck
+
+      - name: Build with Meson
+        run: make build
+
+      - name: Validate schema, desktop entry, and AppStream metadata
+        run: make check
+
+      - name: Run Meson test suite
+        run: make test
+
+      - name: Validate gettext translations
+        run: |
+          for f in po/*.po; do
+            msgfmt --check --statistics -o /dev/null "$f"
+          done
+
+      - name: Verify staging install
+        run: DESTDIR=/tmp/multibind-stage meson install -C builddir --no-rebuild
