@@ -22,6 +22,25 @@
 
   <launchable type="desktop-id">io.github.polieq.MultiBind.desktop</launchable>
 
+  <screenshots>
+    <screenshot type="default">
+      <caption>Manage multiple keyboard shortcuts per GNOME action</caption>
+      <image>https://raw.githubusercontent.com/Polieq/multibind/master/screenshots/main-window.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Create custom commands with multiple shortcuts</caption>
+      <image>https://raw.githubusercontent.com/Polieq/multibind/master/screenshots/custom-command.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Inspect and resolve cross-schema shortcut conflicts</caption>
+      <image>https://raw.githubusercontent.com/Polieq/multibind/master/screenshots/conflicts-tab.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Preview shortcut and custom command changes before restoring a backup</caption>
+      <image>https://raw.githubusercontent.com/Polieq/multibind/master/screenshots/import-preview.png</image>
+    </screenshot>
+  </screenshots>
+
   <url type="homepage">https://github.com/Polieq/multibind</url>
   <url type="bugtracker">https://github.com/Polieq/multibind/issues</url>
   <url type="vcs-browser">https://github.com/Polieq/multibind</url>

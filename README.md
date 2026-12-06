@@ -14,6 +14,14 @@
 
 GNOME already supports multiple keyboard shortcuts per action under the hood, but GNOME Settings only lets you assign one. MultiBind edits those settings directly, no GNOME Shell extension, background daemon, or system patches required.
 
+## Screenshots
+
+| Shortcuts | Custom Commands |
+| :---: | :---: |
+| ![Main window showing multiple keyboard shortcuts per GNOME action](screenshots/main-window.png) | ![New Custom Command dialog](screenshots/custom-command.png) |
+| **Conflicts** | **Backup Import Preview** |
+| ![Conflicts tab showing active cross-schema shortcut conflicts](screenshots/conflicts-tab.png) | ![Import Preview dialog showing backup changes and custom command trust review](screenshots/import-preview.png) |
+
 ## Features
 
 | Feature | Description |
