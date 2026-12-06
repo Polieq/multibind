@@ -8,6 +8,7 @@ import {
     type ActionRecord,
 } from '../core/keybindingModel.js';
 import type {KeybindingSnapshot} from '../core/keybindingService.js';
+import {createShortcutLabel} from './compat.js';
 import {createScrollPreserver} from './scrollPreserver.js';
 import {_, format, ngettext, translateGroupTitle} from './i18n.js';
 
@@ -133,9 +134,9 @@ export function createConflictsPage(
                 description: escapeMarkup(displayAccel),
             });
 
-            const headerShortcut = new Adw.ShortcutLabel({
+            const headerShortcut = createShortcutLabel({
                 accelerator: displayAccel,
-                disabled_text: displayAccel,
+                disabledText: displayAccel,
                 valign: Gtk.Align.CENTER,
             });
             conflictGroup.set_header_suffix(headerShortcut);

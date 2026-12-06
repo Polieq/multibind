@@ -2,6 +2,7 @@ import system from 'system';
 
 import {buildBackupCodecSuite} from './backupCodec.test.js';
 import {buildBackupImportPreviewDialogSuite} from './backupImportPreviewDialog.test.js';
+import {buildCompatSuite} from './compat.test.js';
 import {buildConflictDetectorSuite} from './conflictDetector.test.js';
 import {buildConflictDialogSuite} from './conflictDialog.test.js';
 import {buildGSettingsBackendSuite} from './gsettingsBackend.test.js';
@@ -15,6 +16,7 @@ const suites = [
     buildConflictDialogSuite(),
     buildBackupCodecSuite(),
     buildBackupImportPreviewDialogSuite(),
+    buildCompatSuite(),
     buildGSettingsBackendSuite(),
     buildKeybindingServiceSuite(),
     buildShortcutPermissionSuite(),

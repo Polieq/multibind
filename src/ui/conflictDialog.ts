@@ -2,6 +2,7 @@ import Adw from 'gi://Adw?version=1';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {CAPABILITIES, type ActionRecord} from '../core/keybindingModel.js';
+import {createShortcutLabel} from './compat.js';
 import {_, format, translateGroupTitle} from './i18n.js';
 
 export type ConflictDecision = 'cancel' | 'keep' | 'reassign';
@@ -131,9 +132,9 @@ export function openConflictWarningDialog({
         body_use_markup: false,
     });
 
-    const shortcutPreview = new Adw.ShortcutLabel({
+    const shortcutPreview = createShortcutLabel({
         accelerator,
-        disabled_text: accelerator,
+        disabledText: accelerator,
         halign: Gtk.Align.CENTER,
     });
     dialog.set_extra_child(shortcutPreview);

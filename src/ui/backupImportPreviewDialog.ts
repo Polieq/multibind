@@ -10,6 +10,7 @@ import {
     type BackupImportRiskReport,
     type BackupImportSkip,
 } from '../core/keybindingService.js';
+import {createBanner, createShortcutLabel, createWrapBox} from './compat.js';
 import {_, format, ngettext, translateGroupTitle} from './i18n.js';
 
 export type ImportConfirmDecision = 'cancel' | 'preview' | 'import';
@@ -146,26 +147,10 @@ export function buildImportPreviewSummary(plan: BackupImportPlan): string {
     return parts.join(' · ');
 }
 
-function createWrapContainer(): any {
-    if (typeof Adw.WrapBox === 'function') {
-        return new Adw.WrapBox({
-            child_spacing: 8,
-            line_spacing: 6,
-            valign: Gtk.Align.CENTER,
-        });
-    }
-
-    return new Gtk.Box({
-        orientation: Gtk.Orientation.HORIZONTAL,
-        spacing: 8,
-        valign: Gtk.Align.CENTER,
-    });
-}
-
 function createShortcutChip(kind: 'added' | 'removed' | 'kept', accel: string): any {
-    const shortcutLabel = new Adw.ShortcutLabel({
+    const shortcutLabel = createShortcutLabel({
         accelerator: accel,
-        disabled_text: accel,
+        disabledText: accel,
         valign: Gtk.Align.CENTER,
     });
 
@@ -245,7 +230,11 @@ function createBindingDiffRow(
 ): any {
     const {row, box} = createDiffRowContainer(title, subtitle);
     const diff = computeBindingDiff(currentBindings, nextBindings);
-    const chipsBox = createWrapContainer();
+    const chipsBox = createWrapBox({
+        childSpacing: 8,
+        lineSpacing: 6,
+        valign: Gtk.Align.CENTER,
+    });
 
     for (const accel of diff.removed)
         chipsBox.append(createShortcutChip('removed', accel));
@@ -275,7 +264,11 @@ function createNewCustomCommandRow(
     bindings: readonly string[]
 ): any {
     const {row, box} = createDiffRowContainer(name, command);
-    const chipsBox = createWrapContainer();
+    const chipsBox = createWrapBox({
+        childSpacing: 8,
+        lineSpacing: 6,
+        valign: Gtk.Align.CENTER,
+    });
     const cleanBindings = sanitizeBindings(bindings);
 
     if (cleanBindings.length === 0) {
@@ -311,9 +304,9 @@ function createRiskWarningRow(title: string, subtitle: string, accelerator: stri
     warningIcon.add_css_class('warning');
     row.add_prefix(warningIcon);
 
-    const shortcutLabel = new Adw.ShortcutLabel({
+    const shortcutLabel = createShortcutLabel({
         accelerator,
-        disabled_text: accelerator,
+        disabledText: accelerator,
         valign: Gtk.Align.CENTER,
     });
     row.add_suffix(shortcutLabel);
@@ -369,12 +362,11 @@ export function openBackupImportPreviewDialog({
     toolbarView.add_top_bar(headerBar);
 
     if (requiresTrustConfirmation) {
-        const warningBanner = new Adw.Banner({
+        const warningBanner = createBanner({
             title: _(
                 'This backup registers new custom shell commands. Review every command carefully before importing.'
             ),
             revealed: true,
-            use_markup: false,
         });
         toolbarView.add_top_bar(warningBanner);
     }
