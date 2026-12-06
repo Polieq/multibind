@@ -619,5 +619,34 @@ export function buildGSettingsBackendSuite() {
         dispose();
     });
 
+    suite.test('returns unavailable result when reading custom-keybindings list throws', () => {
+        const harness = createMockGSettingsHarness();
+        const throwingSettingsFactory = (schema, path) => {
+            const settings = harness.settingsFactory(schema, path);
+            const schemaId = schema.get_id ? schema.get_id() : schema._schemaId;
+            if (schemaId === MEDIA_KEYS_SCHEMA_ID) {
+                return {
+                    ...settings,
+                    get_strv() {
+                        throw new Error('simulated dconf read failure');
+                    },
+                };
+            }
+            return settings;
+        };
+
+        const backend = new GSettingsBackend(harness.schemaSource, throwingSettingsFactory);
+        const result = backend.readCatalogEntry(getCustomCatalogEntry());
+
+        assertEqual(result.available, false);
+        assertDeepEqual(result.actions, []);
+        assert(
+            typeof result.error === 'string' &&
+                result.error.includes('custom-keybindings') &&
+                result.error.includes('simulated dconf read failure'),
+            `expected descriptive read error, got: ${result.error}`
+        );
+    });
+
     return suite;
 }

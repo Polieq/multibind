@@ -263,7 +263,17 @@ export class GSettingsBackend implements KeybindingBackend {
             };
         }
 
-        const paths: string[] = parentSettings.get_strv(entry.parentListKey);
+        let paths: string[];
+        try {
+            paths = parentSettings.get_strv(entry.parentListKey);
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            return {
+                available: false,
+                actions: [],
+                error: `Failed to read ${entry.parentSchemaId}.${entry.parentListKey}: ${message}`,
+            };
+        }
         const seenPaths = new Set<string>();
         const orderedGroups: PendingCustomGroup[] = [];
         const groupedByIdentity = new Map<string, PendingCustomGroup>();
