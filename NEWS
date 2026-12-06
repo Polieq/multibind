@@ -1,0 +1,17 @@
+MultiBind 0.2.0 (2026-12-04)
+============================
+
+First standalone GTK4/libadwaita release of MultiBind (io.github.polieq.MultiBind):
+
+- Inspect and assign multiple keyboard shortcuts per built-in GNOME action
+  (Window Management, Mutter, Wayland Sessions, GNOME Shell, Media Keys).
+- Create, edit, delete, and multi-bind custom commands safely via grouped
+  GNOME custom-keybinding entries.
+- Capture Wayland shortcuts with compositor inhibition and inspect/reset
+  GNOME's shortcuts-inhibitor permission directly from Overview.
+- Detect and resolve cross-schema shortcut conflicts inline or from the
+  dedicated Conflicts tab.
+- Export and restore versioned v2 JSON backups with dry-run diff preview.
+- Localized in Spanish (es), French (fr), Russian (ru), and Turkish (tr).
+
+For detailed changes, including unreleased work, see CHANGELOG.md.
