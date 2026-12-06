@@ -174,9 +174,6 @@ msgstr "Eklenen kısayol"
 msgid "Removed shortcut"
 msgstr "Kaldırılan kısayol"
 
-msgid "Order changed"
-msgstr "Sıra değişti"
-
 msgid "Will be disabled"
 msgstr "Devre dışı bırakılacak"
 

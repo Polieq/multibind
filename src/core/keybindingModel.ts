@@ -127,17 +127,36 @@ export function sanitizeBindings(rawBindings: unknown): string[] {
 }
 
 /**
- * Compare two binding arrays for equality after normalization.
+ * Normalize and deduplicate a binding list into a set of canonical accelerators,
+ * dropping empty, disabled, and modifier-only entries.
+ */
+export function toNormalizedSet(bindings: readonly string[] | string): Set<string> {
+    const result = new Set<string>();
+    for (const binding of sanitizeBindings(bindings)) {
+        const normalized = normalizeAccelerator(binding);
+        if (normalized)
+            result.add(normalized);
+    }
+    return result;
+}
+
+/**
+ * Compare two binding lists for equality after normalization. Bindings are
+ * treated as order-independent collections of unique accelerators.
  */
 export function areBindingsEqual(
     a: readonly string[] | string,
     b: readonly string[] | string
 ): boolean {
-    const normA = sanitizeBindings(a).map(normalizeAccelerator);
-    const normB = sanitizeBindings(b).map(normalizeAccelerator);
-    if (normA.length !== normB.length)
+    const setA = toNormalizedSet(a);
+    const setB = toNormalizedSet(b);
+    if (setA.size !== setB.size)
         return false;
-    return normA.every((val, idx) => val === normB[idx]);
+    for (const value of setA) {
+        if (!setB.has(value))
+            return false;
+    }
+    return true;
 }
 
 /**

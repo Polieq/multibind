@@ -10,10 +10,70 @@ import {
     isCustomActionComplete,
     isRiskyBareBinding,
 } from '../dist/core/keybindingService.js';
+import {SCHEMA_CATALOG} from '../dist/core/schemaCatalog.js';
 import {TestSuite, assert, assertDeepEqual, assertEqual} from './testHarness.js';
 
+const MEDIA_KEYS_SCHEMA_ID = 'org.gnome.settings-daemon.plugins.media-keys';
 const CUSTOM_SCHEMA_ID = 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding';
 const CUSTOM_PATH_PREFIX = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/';
+
+function createInMemoryCustomService() {
+    const store = new Map();
+    const ensure = (schemaId, path) => {
+        const key = `${schemaId}::${path ?? ''}`;
+        if (!store.has(key)) {
+            store.set(
+                key,
+                schemaId === MEDIA_KEYS_SCHEMA_ID
+                    ? {'custom-keybindings': []}
+                    : {name: '', command: '', binding: ''}
+            );
+        }
+        return store.get(key);
+    };
+    const schemaSource = {
+        lookup(schemaId) {
+            if (schemaId !== MEDIA_KEYS_SCHEMA_ID && schemaId !== CUSTOM_SCHEMA_ID)
+                return null;
+            const keys =
+                schemaId === MEDIA_KEYS_SCHEMA_ID
+                    ? ['custom-keybindings']
+                    : ['name', 'command', 'binding'];
+            return {
+                get_id: () => schemaId,
+                list_keys: () => [...keys],
+                has_key: k => keys.includes(k),
+            };
+        },
+    };
+    const settingsFactory = (schema, path) => {
+        const schemaId = schema.get_id();
+        const normPath = path ?? null;
+        return {
+            get_strv: k => [...(ensure(schemaId, normPath)[k] ?? [])],
+            set_strv: (k, v) => {
+                ensure(schemaId, normPath)[k] = [...v];
+                return true;
+            },
+            get_string: k => ensure(schemaId, normPath)[k] ?? '',
+            set_string: (k, v) => {
+                ensure(schemaId, normPath)[k] = v;
+                return true;
+            },
+            reset: k => {
+                ensure(schemaId, normPath)[k] = schemaId === MEDIA_KEYS_SCHEMA_ID ? [] : '';
+            },
+            connect: () => 1,
+            disconnect: () => {},
+        };
+    };
+    const backend = new GSettingsBackend(schemaSource, settingsFactory);
+    const service = new KeybindingService(
+        backend,
+        SCHEMA_CATALOG.filter(entry => entry.groupId === 'custom')
+    );
+    return {backend, service};
+}
 
 class MockBackend {
     constructor(entriesByGroup) {
@@ -620,7 +680,7 @@ export function buildKeybindingServiceSuite() {
         assertEqual(plan.skipped[1].reason, 'not-found');
 
         // Apply import writes only changed writable action
-        const result = service.applyBackupImport(backup);
+        const result = service.applyBackupImport(plan);
         assertEqual(result.ok, true);
         assertEqual(result.applied, 1);
         assertEqual(result.unchanged, 1);
@@ -1314,7 +1374,7 @@ export function buildKeybindingServiceSuite() {
             {name: 'Scratchpad', command: 'kitty', bindings: []},
         ]);
 
-        const result = service.applyBackupImport(backup);
+        const result = service.applyBackupImport(plan);
         assertEqual(result.ok, true);
         assertEqual(result.applied, 1);
         assertEqual(result.customUpdated, 1);
@@ -1398,7 +1458,7 @@ export function buildKeybindingServiceSuite() {
         assertEqual(plan.customUpdates.length, 0);
         assertEqual(plan.customUnchanged.length, 0);
 
-        const result = service.applyBackupImport(parsed.backup);
+        const result = service.applyBackupImport(plan);
         assertEqual(result.ok, true);
         assertEqual(result.applied, 1);
         assertEqual(result.customCreated, 0);
@@ -1473,7 +1533,7 @@ export function buildKeybindingServiceSuite() {
             ],
         };
 
-        const result = service.applyBackupImport(backup);
+        const result = service.applyBackupImport(service.planBackupImport(backup));
         assertEqual(result.ok, false);
         assertEqual(result.applied, 1);
         assertEqual(result.customUpdated, 0);
@@ -1495,7 +1555,6 @@ export function buildKeybindingServiceSuite() {
             added: ['<Super>q'],
             removed: ['<Alt>F4'],
             kept: ['<Super>w'],
-            reorderedOnly: false,
         });
     });
 
@@ -1507,39 +1566,266 @@ export function buildKeybindingServiceSuite() {
                 added: ['<Super>q'],
                 removed: [],
                 kept: ['<Control>Q'],
-                reorderedOnly: false,
             });
         }
     );
 
-    suite.test('computeBindingDiff flags order-only changes with reorderedOnly', () => {
+    suite.test('computeBindingDiff treats order-only differences as no change', () => {
         const diff = computeBindingDiff(['<Alt>a', '<Alt>b'], ['<Alt>b', '<Alt>a']);
         assertDeepEqual(diff, {
             added: [],
             removed: [],
             kept: ['<Alt>b', '<Alt>a'],
-            reorderedOnly: true,
         });
     });
+
+    suite.test('planBackupImport treats reorder-only entries as unchanged', () => {
+        const SCHEMA = 'org.gnome.desktop.wm.keybindings';
+        const wmClose = createActionRecord({
+            schemaId: SCHEMA,
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'close',
+            title: 'Close',
+            bindings: ['<Alt>F4', '<Super>q'],
+            capability: CAPABILITIES.MULTI,
+        });
+        const backend = new MockBackend({wm: {available: true, actions: [wmClose], error: null}});
+        const service = new KeybindingService(backend, [
+            {groupId: 'wm', title: 'WM', description: '', schemaId: SCHEMA},
+        ]);
+        service.loadAll();
+
+        const plan = service.planBackupImport({
+            format: BACKUP_FORMAT,
+            version: BACKUP_VERSION,
+            exportedAt: '2026-12-06T00:00:00.000Z',
+            entries: [{schemaId: SCHEMA, key: 'close', bindings: ['<Super>q', '<Alt>F4']}],
+            customCommands: [],
+        });
+        assertEqual(plan.changes.length, 0);
+        assertEqual(plan.unchanged.length, 1);
+        assertEqual(backend.writeCalls, 0);
+    });
+
+    suite.test('planBackupImport treats reorder-only customCommands as unchanged', () => {
+        const {backend, service} = createInMemoryCustomService();
+        backend.createCustomCommand('Terminal', 'ptyxis', ['<Super>t', '<Control><Alt>t']);
+        service.loadAll();
+
+        const plan = service.planBackupImport({
+            format: BACKUP_FORMAT,
+            version: BACKUP_VERSION,
+            exportedAt: '2026-12-06T00:00:00.000Z',
+            entries: [],
+            customCommands: [
+                {name: 'Terminal', command: 'ptyxis', bindings: ['<Primary><Mod1>T', '<Super>T']},
+            ],
+        });
+        assertEqual(plan.customUpdates.length, 0);
+        assertEqual(plan.customUnchanged.length, 1);
+    });
+
+    suite.test('applyBackupImport applies the supplied plan without re-planning', () => {
+        const SCHEMA = 'org.gnome.desktop.wm.keybindings';
+        const wmClose = createActionRecord({
+            schemaId: SCHEMA,
+            groupId: 'wm',
+            groupTitle: 'WM',
+            key: 'close',
+            title: 'Close',
+            bindings: ['<Alt>F4'],
+            capability: CAPABILITIES.MULTI,
+        });
+        const backend = new MockBackend({wm: {available: true, actions: [wmClose], error: null}});
+        const service = new KeybindingService(backend, [
+            {groupId: 'wm', title: 'WM', description: '', schemaId: SCHEMA},
+        ]);
+        service.loadAll();
+
+        const plan = service.planBackupImport({
+            format: BACKUP_FORMAT,
+            version: BACKUP_VERSION,
+            exportedAt: '2026-12-06T00:00:00.000Z',
+            entries: [{schemaId: SCHEMA, key: 'close', bindings: ['<Super>q']}],
+            customCommands: [],
+        });
+        assertEqual(plan.changes.length, 1);
+        assertEqual(backend.writeCalls, 0);
+
+        // Live state drifts to match the backup after the preview was generated.
+        backend._entriesByGroup.wm = {
+            available: true,
+            actions: [createActionRecord({
+                schemaId: SCHEMA,
+                groupId: 'wm',
+                groupTitle: 'WM',
+                key: 'close',
+                title: 'Close',
+                bindings: ['<Super>q'],
+                capability: CAPABILITIES.MULTI,
+            })],
+            error: null,
+        };
+        service.loadAll();
+
+        const result = service.applyBackupImport(plan);
+        assertEqual(result.applied, 1, 'expected the previewed change to be applied as shown');
+        assertEqual(backend.writeCalls, 1);
+    });
+
+    suite.test(
+        'applyBackupImport refuses stale customUpdates when deleted and dconf slots are reused',
+        () => {
+            const {backend, service} = createInMemoryCustomService();
+            backend.createCustomCommand('Launcher', 'rofi -show drun', [
+                '<Super>space',
+                '<Alt>space',
+            ]);
+            service.loadAll();
+
+            const plan = service.planBackupImport({
+                format: BACKUP_FORMAT,
+                version: BACKUP_VERSION,
+                exportedAt: '2026-12-06T00:00:00.000Z',
+                entries: [],
+                customCommands: [
+                    {name: 'Launcher', command: 'rofi -show drun', bindings: ['<Super>d']},
+                ],
+            });
+            assertEqual(plan.customCreates.length, 0);
+            assertEqual(plan.customUpdates.length, 1);
+
+            // While dialog is open, user deletes Launcher and creates unrelated commands reusing custom0 & custom1.
+            const launcher = service.getActions().find(a => a.customName === 'Launcher');
+            service.deleteCustomCommand(launcher.id);
+            service.createCustomCommand('Terminal', 'ptyxis', ['<Super>t']);
+            service.createCustomCommand('Browser', 'firefox', ['<Super>b']);
+
+            const result = service.applyBackupImport(plan);
+            assertEqual(result.ok, false);
+            assertEqual(result.customUpdated, 0);
+            assertEqual(result.errors.length, 1);
+            assert(
+                !result.snapshot.actions.some(a => a.customName === 'Launcher'),
+                'deleted custom command must not be resurrected'
+            );
+            const terminal = result.snapshot.actions.find(a => a.customName === 'Terminal');
+            const browser = result.snapshot.actions.find(a => a.customName === 'Browser');
+            assert(Boolean(terminal), 'unrelated Terminal command must not be overwritten');
+            assert(Boolean(browser), 'unrelated Browser command must not be deleted');
+            assertDeepEqual([...terminal.bindings], ['<Super>t']);
+            assertDeepEqual([...browser.bindings], ['<Super>b']);
+        }
+    );
+
+    suite.test(
+        'applyBackupImport refuses stale customUpdates when renamed or edited externally',
+        () => {
+            const {backend, service} = createInMemoryCustomService();
+            backend.createCustomCommand('Launcher', 'rofi -show drun', ['<Super>space']);
+            service.loadAll();
+
+            const plan = service.planBackupImport({
+                format: BACKUP_FORMAT,
+                version: BACKUP_VERSION,
+                exportedAt: '2026-12-06T00:00:00.000Z',
+                entries: [],
+                customCommands: [
+                    {name: 'Launcher', command: 'rofi -show drun', bindings: ['<Super>d']},
+                ],
+            });
+
+            const launcher = service.getActions().find(a => a.customName === 'Launcher');
+            service.updateCustomCommand(launcher.id, 'Files', 'nautilus');
+
+            const result = service.applyBackupImport(plan);
+            assertEqual(result.ok, false);
+            assertEqual(result.customUpdated, 0);
+            assertEqual(result.errors.length, 1);
+            const files = result.snapshot.actions.find(a => a.customName === 'Files');
+            assert(Boolean(files), 'edited Files command must remain intact');
+            assertEqual(files.command, 'nautilus');
+            assertDeepEqual([...files.bindings], ['<Super>space']);
+        }
+    );
+
+    suite.test(
+        'applyBackupImport resolves fresh customPaths when bindings were added externally',
+        () => {
+            const {backend, service} = createInMemoryCustomService();
+            backend.createCustomCommand('Launcher', 'rofi -show drun', [
+                '<Super>space',
+                '<Alt>space',
+            ]);
+            service.loadAll();
+
+            const plan = service.planBackupImport({
+                format: BACKUP_FORMAT,
+                version: BACKUP_VERSION,
+                exportedAt: '2026-12-06T00:00:00.000Z',
+                entries: [],
+                customCommands: [
+                    {name: 'Launcher', command: 'rofi -show drun', bindings: ['<Super>d']},
+                ],
+            });
+
+            // Externally add a 3rd binding (allocates custom2) after planning.
+            const launcher = service.getActions().find(a => a.customName === 'Launcher');
+            service.addBinding(launcher.id, '<Super>l');
+
+            const result = service.applyBackupImport(plan);
+            assertEqual(result.ok, true);
+            assertEqual(result.customUpdated, 1);
+            const after = result.snapshot.actions.find(a => a.customName === 'Launcher');
+            assertDeepEqual([...after.bindings], ['<Super>d']);
+            assertEqual(after.customPaths.length, 1);
+        }
+    );
+
+    suite.test(
+        'applyBackupImport rejects planned customCreate when command already exists externally',
+        () => {
+            const {service} = createInMemoryCustomService();
+            service.loadAll();
+
+            const plan = service.planBackupImport({
+                format: BACKUP_FORMAT,
+                version: BACKUP_VERSION,
+                exportedAt: '2026-12-06T00:00:00.000Z',
+                entries: [],
+                customCommands: [
+                    {name: 'Notes', command: 'obsidian', bindings: ['<Super>n']},
+                ],
+            });
+
+            service.createCustomCommand('Notes', 'obsidian', ['<Super>o']);
+
+            const result = service.applyBackupImport(plan);
+            assertEqual(result.ok, false);
+            assertEqual(result.customCreated, 0);
+            assertEqual(result.errors.length, 1);
+            const notes = result.snapshot.actions.find(a => a.customName === 'Notes');
+            assertDeepEqual([...notes.bindings], ['<Super>o']);
+            assertEqual(notes.customPaths.length, 1);
+        }
+    );
 
     suite.test('computeBindingDiff handles clearing all bindings and adding from empty', () => {
         assertDeepEqual(computeBindingDiff(['<Alt>F4'], []), {
             added: [],
             removed: ['<Alt>F4'],
             kept: [],
-            reorderedOnly: false,
         });
         assertDeepEqual(computeBindingDiff([], ['<Super>t']), {
             added: ['<Super>t'],
             removed: [],
             kept: [],
-            reorderedOnly: false,
         });
         assertDeepEqual(computeBindingDiff(['<Alt>a', 'disabled', ''], ['<Alt>a']), {
             added: [],
             removed: [],
             kept: ['<Alt>a'],
-            reorderedOnly: false,
         });
     });
 

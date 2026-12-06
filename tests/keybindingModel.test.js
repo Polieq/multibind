@@ -58,6 +58,37 @@ export function buildKeybindingModelSuite() {
         );
     });
 
+    suite.test('compares binding lists independent of order', () => {
+        assertEqual(
+            areBindingsEqual(['<Control>a', '<Control>b'], ['<Control>b', '<Control>a']),
+            true
+        );
+        assertEqual(
+            areBindingsEqual(['<Control>a', '<Control>b'], ['<Control>a', '<Control>c']),
+            false
+        );
+        assertEqual(areBindingsEqual([], []), true);
+        assertEqual(areBindingsEqual([], ['<Control>a']), false);
+        assertEqual(areBindingsEqual(['<Control>a'], []), false);
+        assertEqual(areBindingsEqual(['disabled', ''], []), true);
+        // Modifier-only strings normalize to empty and are ignored.
+        assertEqual(areBindingsEqual(['<Super>'], []), true);
+        assertEqual(areBindingsEqual(['<Super>', '<Control>a'], ['<Control>a']), true);
+        assertEqual(
+            areBindingsEqual(
+                ['<Control>a', '<Control>b', '<Super>c'],
+                ['<Super>c', '<Control>b', '<Control>a']
+            ),
+            true
+        );
+        assertEqual(
+            areBindingsEqual(['<Control>a', '<Control>b'], ['<Control>a']),
+            false
+        );
+        // Duplicates collapse, matching computeBindingDiff and parseBackup.
+        assertEqual(areBindingsEqual(['<Control>a', '<Primary>A'], ['<Control>a']), true);
+    });
+
     suite.test('humanizes kebab-case keys as fallback titles', () => {
         assertEqual(humanizeKeyName('switch-to-workspace-left'), 'Switch To Workspace Left');
     });

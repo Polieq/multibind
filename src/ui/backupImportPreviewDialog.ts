@@ -254,16 +254,6 @@ function createBindingDiffRow(
     for (const accel of diff.kept)
         chipsBox.append(createShortcutChip('kept', accel));
 
-    if (diff.reorderedOnly) {
-        const reorderedLabel = new Gtk.Label({
-            label: _('Order changed'),
-            valign: Gtk.Align.CENTER,
-        });
-        reorderedLabel.add_css_class('dim-label');
-        reorderedLabel.add_css_class('caption');
-        chipsBox.append(reorderedLabel);
-    }
-
     const cleanNext = sanitizeBindings(nextBindings);
     if (cleanNext.length === 0) {
         const disabledLabel = new Gtk.Label({

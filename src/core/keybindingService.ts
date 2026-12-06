@@ -7,6 +7,7 @@ import {
     createActionRecord,
     normalizeAccelerator,
     sanitizeBindings,
+    toNormalizedSet,
     type ActionRecord,
 } from './keybindingModel.js';
 import {SCHEMA_CATALOG, type SchemaCatalogEntry} from './schemaCatalog.js';
@@ -112,7 +113,6 @@ export interface BindingDiff {
     readonly added: readonly string[];
     readonly removed: readonly string[];
     readonly kept: readonly string[];
-    readonly reorderedOnly: boolean;
 }
 
 export interface BackupImportRiskBinding {
@@ -304,19 +304,8 @@ export function computeBindingDiff(
     const currentClean = sanitizeBindings(currentBindings);
     const nextClean = sanitizeBindings(nextBindings);
 
-    const currentNormSet = new Set<string>();
-    for (const binding of currentClean) {
-        const normalized = normalizeAccelerator(binding);
-        if (normalized)
-            currentNormSet.add(normalized);
-    }
-
-    const nextNormSet = new Set<string>();
-    for (const binding of nextClean) {
-        const normalized = normalizeAccelerator(binding);
-        if (normalized)
-            nextNormSet.add(normalized);
-    }
+    const currentNormSet = toNormalizedSet(currentClean);
+    const nextNormSet = toNormalizedSet(nextClean);
 
     const added: string[] = [];
     const kept: string[] = [];
@@ -343,12 +332,7 @@ export function computeBindingDiff(
             removed.push(binding);
     }
 
-    const reorderedOnly =
-        added.length === 0 &&
-        removed.length === 0 &&
-        !areBindingsEqual(currentClean, nextClean);
-
-    return {added, removed, kept, reorderedOnly};
+    return {added, removed, kept};
 }
 
 /**
@@ -972,25 +956,63 @@ export class KeybindingService {
         return count;
     }
 
-    applyBackupImport(backup: KeybindingBackup): BackupImportResult {
-        const plan = this.planBackupImport(backup);
+    /**
+     * Apply a previously generated import plan without re-planning. Built-in
+     * updates write directly to their planned schema keys, while custom command
+     * updates and creates re-verify live `(name, command)` identity so stale
+     * dconf paths cannot overwrite or delete unrelated custom commands.
+     */
+    applyBackupImport(plan: BackupImportPlan): BackupImportResult {
         const errors: string[] = [];
 
         const applied = this._applyBindingUpdates(plan.changes, errors);
-        const customUpdated = this._applyBindingUpdates(plan.customUpdates, errors);
+        let customUpdated = 0;
         let customCreated = 0;
 
-        for (const create of plan.customCreates) {
-            try {
-                this._backend.createCustomCommand(
-                    create.name,
-                    create.command,
-                    create.bindings
+        if (plan.customUpdates.length > 0 || plan.customCreates.length > 0)
+            this.loadAll();
+
+        for (const update of plan.customUpdates) {
+            const name = (update.action.customName ?? '').trim();
+            const command = (update.action.command ?? '').trim();
+            const liveAction =
+                name !== '' && command !== ''
+                    ? this._findCustomActionByIdentity(name, command)
+                    : undefined;
+            if (!liveAction) {
+                errors.push(
+                    `${update.action.id}: Custom command "${name || update.action.title}" no longer exists`
                 );
+                continue;
+            }
+            try {
+                this._backend.writeBindings(liveAction, update.nextBindings);
+                customUpdated++;
+            } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                errors.push(`${liveAction.id}: ${message}`);
+            }
+        }
+
+        const createdIdentities = new Set<string>();
+        for (const create of plan.customCreates) {
+            const name = create.name.trim();
+            const command = create.command.trim();
+            const identity = `${name}\0${command}`;
+            if (
+                createdIdentities.has(identity) ||
+                this._findCustomActionByIdentity(name, command)
+            ) {
+                errors.push(`custom:${name} (${command}): Custom command already exists`);
+                continue;
+            }
+            try {
+                this._backend.createCustomCommand(name, command, create.bindings);
+                createdIdentities.add(identity);
                 customCreated++;
             } catch (err) {
                 const message = err instanceof Error ? err.message : String(err);
-                errors.push(`custom:${create.name} (${create.command}): ${message}`);
+                errors.push(`custom:${name} (${command}): ${message}`);
             }
         }
 

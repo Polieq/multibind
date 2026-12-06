@@ -200,10 +200,6 @@ msgstr ""
 msgid "Removed shortcut"
 msgstr ""
 
-#: src/ui/backupImportPreviewDialog.ts:259
-msgid "Order changed"
-msgstr ""
-
 #: src/ui/backupImportPreviewDialog.ts:270
 msgid "Will be disabled"
 msgstr ""

@@ -176,9 +176,6 @@ msgstr "Добавленная комбинация"
 msgid "Removed shortcut"
 msgstr "Удалённая комбинация"
 
-msgid "Order changed"
-msgstr "Порядок изменён"
-
 msgid "Will be disabled"
 msgstr "Будет отключено"
 

@@ -175,9 +175,6 @@ msgstr "Raccourci ajouté"
 msgid "Removed shortcut"
 msgstr "Raccourci supprimé"
 
-msgid "Order changed"
-msgstr "Ordre modifié"
-
 msgid "Will be disabled"
 msgstr "Sera désactivé"
 

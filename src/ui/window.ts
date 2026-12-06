@@ -943,7 +943,7 @@ function startImportBackup(
             const applyImportedBackup = (): void => {
                 if (isClosed())
                     return;
-                const result = service.applyBackupImport(parsed.backup);
+                const result = service.applyBackupImport(plan);
                 applySnapshot(result.snapshot);
 
                 const resultParts: string[] = [];
