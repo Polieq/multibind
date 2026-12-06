@@ -5,6 +5,7 @@ data/io.github.polieq.MultiBind.gschema.xml
 data/io.github.polieq.MultiBind.metainfo.xml.in
 src/main.ts
 src/ui/actionRow.ts
+src/ui/backupFlow.ts
 src/ui/backupImportPreviewDialog.ts
 src/ui/conflictDialog.ts
 src/ui/conflictsPage.ts
