@@ -69,6 +69,15 @@ for f in po/*.po; do msgfmt --check --statistics -o /dev/null "$f"; done
 
 Keep all UI strings wrapped with `_()` / `ngettext()` from `src/ui/i18n.ts` and preserve positional placeholders (`%1$s`, `%2$d`) for translators.
 
+## Releases & Changelog
+
+- **Ongoing changes:** Record notable user-facing changes under `## [Unreleased]` in `CHANGELOG.md` (following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), grouped by `Added`, `Changed`, `Fixed`, `Deprecated`, `Removed`, or `Security` and written around user impact). Leave `NEWS` for tagged releases only.
+- **Cutting a new release (`X.Y.Z`):**
+  1. Bump the version in `meson.build`, `src/config.ts`, `package.json`, and add a dated `<release version="X.Y.Z" date="YYYY-MM-DD">` entry in `data/io.github.polieq.MultiBind.metainfo.xml.in`.
+  2. In `CHANGELOG.md`, move the `## [Unreleased]` entries into `## [X.Y.Z] - YYYY-MM-DD`, retain an empty `## [Unreleased]` section above it, and update the bottom tag/compare links for `vX.Y.Z`.
+  3. In `NEWS`, prepend a concise GNOME-style `MultiBind X.Y.Z (YYYY-MM-DD)` summary matching the release date and highlights, referencing `CHANGELOG.md` for full details.
+  4. Confirm `make build`, `make check`, `make test`, and `make dump` pass cleanly before tagging `vX.Y.Z`.
+
 ## Pull Request Checklist
 
 Before opening a pull request, confirm:
@@ -76,5 +85,5 @@ Before opening a pull request, confirm:
 - [ ] `make build`, `make check`, `make test`, and `make dump` succeed cleanly.
 - [ ] Behavioral changes in `src/core/` or `src/ui/compat.ts` include unit tests in `tests/`.
 - [ ] `meson.build` and `po/POTFILES` reflect any added or moved source files.
-- [ ] Documentation (`README.md`, `docs/`, `CHANGELOG.md`) is updated for user-facing or architectural changes.
+- [ ] Documentation (`README.md`, `CHANGELOG.md` under `## [Unreleased]`) is updated for user-facing or architectural changes (and `NEWS` is updated when releasing a new version).
 - [ ] Commits are atomic and follow Conventional Commits.
