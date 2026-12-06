@@ -4,7 +4,7 @@
 
 # MultiBind
 
-![GNOME 50 / 51](https://img.shields.io/badge/GNOME-50%20%7C%2051-4A86CF?logo=gnome&logoColor=white)
+![GNOME 46+](https://img.shields.io/badge/GNOME-46%2B-4A86CF?logo=gnome&logoColor=white)
 ![Wayland](https://img.shields.io/badge/Wayland-supported-FFBC00?logo=wayland&logoColor=black)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
@@ -40,8 +40,8 @@ GNOME already supports multiple keyboard shortcuts per action under the hood, bu
 
 ### Prerequisites
 
-- GNOME 50 / 51 (Wayland)
-- Runtime: `gjs`, `gtk4`, `libadwaita-1`, `glib-2.0` / `gio-2.0`
+- GNOME 46+ (Wayland)
+- Runtime: `gjs` (`>= 1.80`), `gtk4` (`>= 4.14`), `libadwaita-1` (`>= 1.5`), `glib-2.0` / `gio-2.0`
 - Build & validation: `meson` (`>= 1.0.0`), `ninja`, `make`, `glib-compile-schemas`, `node` / `npm` (or global `tsc`)
 - Optional validation & i18n tools: `desktop-file-validate`, `appstreamcli`, `gettext` (`xgettext`, `msgmerge`)
 
@@ -101,7 +101,10 @@ sudo make uninstall PREFIX=/usr
 
 ## Contributing
 
-Contributions are welcome! Please open an issue or submit a pull request.
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, coding conventions, and pull request guidelines.
+
+- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+- **Security Policy:** [SECURITY.md](SECURITY.md)
 
 ## License
 
