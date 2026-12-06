@@ -3,6 +3,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import {CAPABILITIES, type ActionRecord} from '../core/keybindingModel.js';
 import type {KeybindingService, MutationResult} from '../core/keybindingService.js';
+import {createBanner, createShortcutLabel, setBannerTitle} from './compat.js';
 import {openConflictWarningDialog} from './conflictDialog.js';
 import {_, format} from './i18n.js';
 import {openShortcutCaptureDialog} from './shortcutCaptureDialog.js';
@@ -77,22 +78,21 @@ export function openCustomCommandDialog({
 
     toolbarView.add_top_bar(headerBar);
 
-    const errorBanner = new Adw.Banner({
+    const errorBanner = createBanner({
         title: '',
         revealed: false,
-        use_markup: false,
     });
     toolbarView.add_top_bar(errorBanner);
 
     const showError = (message: string): void => {
-        errorBanner.set_title(message);
+        setBannerTitle(errorBanner, message);
         errorBanner.set_revealed(true);
     };
 
     const hideError = (): void => {
         if (errorBanner.get_revealed()) {
             errorBanner.set_revealed(false);
-            errorBanner.set_title('');
+            setBannerTitle(errorBanner, '');
         }
     };
 
@@ -143,9 +143,9 @@ export function openCustomCommandDialog({
             valign: Gtk.Align.CENTER,
         });
 
-        const shortcutLabel = new Adw.ShortcutLabel({
+        const shortcutLabel = createShortcutLabel({
             accelerator: '',
-            disabled_text: _('None'),
+            disabledText: _('None'),
             valign: Gtk.Align.CENTER,
         });
 

@@ -10,6 +10,7 @@ import {
     type Capability,
 } from '../core/keybindingModel.js';
 import {isCustomActionComplete} from '../core/keybindingService.js';
+import {createShortcutLabel, createWrapBox} from './compat.js';
 import {_, format} from './i18n.js';
 
 export interface ActionRowCallbacks {
@@ -140,9 +141,9 @@ function populateHeaderSuffix(
         disabledLabel.add_css_class('dim-label');
         suffixBox.append(disabledLabel);
     } else {
-        const firstShortcut = new Adw.ShortcutLabel({
+        const firstShortcut = createShortcutLabel({
             accelerator: action.bindings[0],
-            disabled_text: _('Disabled'),
+            disabledText: _('Disabled'),
             valign: Gtk.Align.CENTER,
         });
         suffixBox.append(firstShortcut);
@@ -174,12 +175,12 @@ function createBindingChildRow(
         subtitle_lines: 2,
     });
 
-    const shortcutLabel = new Adw.ShortcutLabel({
+    const shortcutLabel = createShortcutLabel({
         accelerator: accel,
-        disabled_text: _('Disabled'),
+        disabledText: _('Disabled'),
         valign: Gtk.Align.CENTER,
-        margin_top: 6,
-        margin_bottom: 6,
+        marginTop: 6,
+        marginBottom: 6,
     });
     childRow.add_prefix(shortcutLabel);
 
@@ -213,22 +214,13 @@ function createControlsChildRow(
         activatable: false,
     });
 
-    const buttonBox =
-        typeof Adw.WrapBox === 'function'
-            ? new Adw.WrapBox({
-                  child_spacing: 8,
-                  line_spacing: 8,
-                  valign: Gtk.Align.CENTER,
-                  margin_top: 6,
-                  margin_bottom: 6,
-              })
-            : new Gtk.Box({
-                  orientation: Gtk.Orientation.HORIZONTAL,
-                  spacing: 8,
-                  valign: Gtk.Align.CENTER,
-                  margin_top: 6,
-                  margin_bottom: 6,
-              });
+    const buttonBox = createWrapBox({
+        childSpacing: 8,
+        lineSpacing: 8,
+        valign: Gtk.Align.CENTER,
+        marginTop: 6,
+        marginBottom: 6,
+    });
 
     const addButton = new Gtk.Button({
         label: _('Add Shortcut…'),

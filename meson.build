@@ -56,6 +56,7 @@ ts_sources = files(
     'src/core/shortcutPermission.ts',
     'src/ui/actionRow.ts',
     'src/ui/backupImportPreviewDialog.ts',
+    'src/ui/compat.ts',
     'src/ui/conflictDialog.ts',
     'src/ui/conflictsPage.ts',
     'src/ui/customCommandDialog.ts',

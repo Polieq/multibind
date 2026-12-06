@@ -18,7 +18,7 @@ export interface SchemaCatalogEntry {
 }
 
 /**
- * Declarative catalog of GNOME 51 GSettings schemas containing keyboard shortcuts.
+ * Declarative catalog of GNOME 46+ GSettings schemas containing keyboard shortcuts.
  */
 export const SCHEMA_CATALOG: readonly SchemaCatalogEntry[] = Object.freeze([
     Object.freeze({
