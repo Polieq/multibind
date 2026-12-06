@@ -6,7 +6,7 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: MultiBind 0.2.0\n"
+"Project-Id-Version: MultiBind 1.0.0-rc\n"
 "Report-Msgid-Bugs-To: https://github.com/Polieq/multibind/issues\n"
 "POT-Creation-Date: 2026-12-06 00:58+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
