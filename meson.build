@@ -62,6 +62,7 @@ ts_sources = files(
     'src/ui/conflictsPage.ts',
     'src/ui/customCommandDialog.ts',
     'src/ui/i18n.ts',
+    'src/ui/overviewPage.ts',
     'src/ui/scrollPreserver.ts',
     'src/ui/shortcutCaptureDialog.ts',
     'src/ui/window.ts',
