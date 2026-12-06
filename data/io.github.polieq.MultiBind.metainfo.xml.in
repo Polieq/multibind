@@ -48,9 +48,9 @@
   <content_rating type="oars-1.1" />
 
   <releases>
-    <release version="0.2.0" date="2026-12-04">
+    <release version="1.0.0-rc" type="development" date="2026-12-06">
       <description>
-        <p>Standalone GTK4 and libadwaita release with multi-binding support for GNOME actions and custom commands, cross-schema conflict resolution, and JSON backup and restore.</p>
+        <p>Release candidate for MultiBind 1.0.0: standalone GTK4 and libadwaita application for GNOME 46+ with multi-binding support for GNOME actions and custom commands, cross-schema conflict resolution, hardened JSON backup and restore with preview and trust confirmation, and Spanish, French, Russian, and Turkish translations.</p>
       </description>
     </release>
   </releases>

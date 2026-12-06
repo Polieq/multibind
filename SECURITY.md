@@ -2,10 +2,10 @@
 
 ## Supported Versions
 
-| Version | Supported |
-| ------- | --------- |
-| 0.2.x   | Yes       |
-| < 0.2.0 | No        |
+| Version                | Supported |
+| ---------------------- | --------- |
+| 1.0.x (incl. 1.0.0-rc) | Yes       |
+| < 1.0.0-rc             | No        |
 
 ## Security Model
 

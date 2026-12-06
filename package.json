@@ -1,6 +1,6 @@
 {
   "name": "multibind",
-  "version": "0.2.0",
+  "version": "1.0.0-rc",
   "private": true,
   "description": "TypeScript build and typecheck tooling for the MultiBind application",
   "scripts": {

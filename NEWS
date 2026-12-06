@@ -1,8 +1,11 @@
-MultiBind 0.2.0 (2026-12-04)
-============================
+MultiBind 1.0.0-rc (2026-12-06)
+===============================
 
-First standalone GTK4/libadwaita release of MultiBind (io.github.polieq.MultiBind):
+Release candidate for MultiBind 1.0.0 (io.github.polieq.MultiBind), targeting
+GNOME 46+ (GTK >= 4.14, libadwaita >= 1.5, GJS >= 1.80) on Wayland:
 
+- Standalone Meson-built GTK4/libadwaita application with GNOME 46+ runtime
+  compatibility wrappers and build-time version checks.
 - Inspect and assign multiple keyboard shortcuts per built-in GNOME action
   (Window Management, Mutter, Wayland Sessions, GNOME Shell, Media Keys).
 - Create, edit, delete, and multi-bind custom commands safely via grouped
@@ -11,7 +14,9 @@ First standalone GTK4/libadwaita release of MultiBind (io.github.polieq.MultiBin
   GNOME's shortcuts-inhibitor permission directly from Overview.
 - Detect and resolve cross-schema shortcut conflicts inline or from the
   dedicated Conflicts tab.
-- Export and restore versioned v2 JSON backups with dry-run diff preview.
+- Export and restore versioned v2 JSON backups with dry-run diff preview,
+  mandatory trust confirmation for new custom commands, risk warnings, and
+  hardened input validation.
 - Localized in Spanish (es), French (fr), Russian (ru), and Turkish (tr).
 
-For detailed changes, including unreleased work, see CHANGELOG.md.
+For detailed changes, see CHANGELOG.md.
