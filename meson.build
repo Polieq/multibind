@@ -25,8 +25,23 @@ else
 endif
 
 bash = find_program('bash', required: true)
-gjs = find_program('gjs', required: true)
+gjs = find_program('gjs', version: '>= 1.80', required: true)
 python3 = find_program('python3', required: true)
+
+libadwaita_dep = dependency('libadwaita-1', version: '>= 1.5', required: false)
+if not libadwaita_dep.found()
+    adw_check = run_command(
+        gjs,
+        '-c',
+        'imports.gi.versions.Adw = "1"; const Adw = imports.gi.Adw; ' +
+        'const ok = Adw.get_major_version() > 1 || (Adw.get_major_version() === 1 && Adw.get_minor_version() >= 5); ' +
+        'if (!ok) throw new Error("libadwaita >= 1.5 required, found " + Adw.get_major_version() + "." + Adw.get_minor_version());',
+        check: false,
+    )
+    if adw_check.returncode() != 0
+        error('libadwaita-1 >= 1.5 is required (install libadwaita-1 >= 1.5 or gir1.2-adw-1). ' + adw_check.stderr().strip())
+    endif
+endif
 
 bin_conf = configuration_data()
 bin_conf.set('PKGDATADIR', pkgdatadir)
